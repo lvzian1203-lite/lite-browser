@@ -426,60 +426,50 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 
 ### 1.7.3
 
-**1. The home page could fail to load from some entry points (fixed)**
+**1. 修复：打开浏览器后「主页」在部分入口打不开**
 
-* Symptom: after opening the browser, **Home** did not load — the address in the bar looked right
-  but the page never opened.
-* Cause: a home page is very often written without a scheme (`cn.bing.com`) or even as a keyword.
-  `normalize_homepage()` existed to fix exactly that, but **only the startup path called it**:
-  the toolbar **Home** button, the built-in error page's **Back to home** command and the
-  **+ New tab** path passed the raw configuration value straight through.
-* Fix: a single resolution point, `MainWindow.home_url()` — it adds the missing scheme
-  (`cn.bing.com` → `https://cn.bing.com`, `localhost:8123` → `http://localhost:8123`),
-  sends a keyword to the default search engine, falls back to the default home page when the value
-  is empty, and **all four entry points now go through it**.
-* New `tests/test_home_url.py` (8 tests / 15 subtests), including a static check that no code
-  path reads `config.homepage` directly any more.
+* 现象：地址栏里的地址看着是对的，页面却加载失败——尤其是首页写成
+  `cn.bing.com` 这种**不带协议头**的写法时，启动能打开、点「主页」却打不开。
+* 原因：程序里本来就有 `normalize_homepage()` 负责补全这类写法，但**只有启动路径调用了它**：
+  工具栏「主页」按钮、错误页的「回到主页」、「＋ 新标签页」都是把原始配置直接交给内核的。
+* 修复：新增唯一解析入口 `MainWindow.home_url()`——补全协议头
+  （`cn.bing.com` → `https://cn.bing.com`、`localhost:8123` → `http://localhost:8123`）；
+  补全后仍没有协议头说明填的是关键字，改由默认搜索引擎打开；首页为空则回退默认首页；
+  **四个入口全部改走它**。
+* 新增 `tests/test_home_url.py`（8 个用例 / 15 个子测试），并加了静态检查：
+  除 `home_url()` 自身外，代码里不允许再直接读 `config.homepage`，防止以后新增入口时又绕过补全。
 
-**2. The Hakimi (cat) theme was redrawn in a cuter style**
+**2. 哈基米主题重绘为可爱风**
 
-The 1.7.2 Hakimi theme did not land well: a muddy brown-orange palette, and a paw hard-stacked on
-top of an arrow (stop looked like candy floss with a cross, the refresh ring was broken by its
-arrowhead, and the paw inside small tool icons turned into noise). It is now:
+v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪与箭头两个元素硬叠在一起
+（停图像"棉花糖 + 叉"、刷新环被箭头压断、小图标里的猫爪变成噪点）。本版整体重做：
 
-* **Palette**: soft sakura pink — title bar `#FFE7F0 → #FFA8C8`, cream panels `#FFF8FB`,
-  rose borders `#F2B9CE`, pink accent `#FF7BA9`; corner radius up from 12 to 14,
-  nav pills radius 14 / height 34.
-* **Back / forward**: chubby rounded arrows with the paw tucked into the arrow's natural opening
-  instead of overlapping it; the pad has an inner highlight.
-* **Stop**: a chubby solid cross with a paw **knocked out** of its centre — one silhouette plus
-  negative space, clean instead of muddy.
-* **Refresh**: a thick ring arrow with the paw centred inside it.
-* **Home**: a **house with cat ears** plus a paw in the doorway — instantly readable and the cutest
-  of the set.
-* New `_paw_hole()` uses `CompositionMode_Clear` to punch paws out of solid silhouettes, which
-  stays legible down to 16 px; a coordinate bug (a ratio multiplied by `s` twice, drawing the arrow
-  off-canvas) was fixed along the way.
-* `tests/test_ui_themes.py` gained `CatCuteStyleTests` (6 tests) locking in the pink palette,
-  light caption, paw colours, soft radii, uniqueness against other styles, and non-blank icons.
+* **配色**：柔和樱花粉——标题栏 `#FFE7F0 → #FFA8C8` 渐变、奶白面板 `#FFF8FB`、
+  玫红描边 `#F2B9CE`、粉色强调 `#FF7BA9`；圆角由 12 放大到 14，导航胶囊半径 14、高度 34；
+* **后退 / 前进**：圆胖的粗描边箭头，猫爪嵌在箭头**开口处的空白**里（不再互相遮挡），
+  肉垫带内层高光；
+* **停止**：圆胖实心叉号，中心**镂空**一枚猫爪——一个造型 + 一块负空间，干净不糊；
+* **刷新**：粗圆环箭头，圆心留出空隙放猫爪；
+* **主页**：**猫耳朵小屋**（屋顶两侧伸出两只实心小耳朵）+ 门里一枚猫爪，一眼就懂又最可爱；
+* 其余工具栏图标的猫爪点缀同样改用粉色系；
+* 新增 `_paw_hole()`：用 `CompositionMode_Clear` 在实心剪影上挖出猫爪，缩到 16px 也不糊；
+  并修掉一处坐标 bug（比例被重复乘 `s`，导致箭头被画到画布外、只剩猫爪）；
+* `tests/test_ui_themes.py` 新增 `CatCuteStyleTests`（6 个用例）把设计固化。
 
-**3. The About dialog's "UI style" line now follows the current UI**
+**3. 「关于」里的界面风格改为随当前 UI 变化**
 
-* Symptom: the About dialog always said `界面风格：Windows XP (Luna)` regardless of the active theme.
-* Cause: that line was **hard-coded** in `AboutPanel` and never read the current theme; the whole
-  info block was a plain f-string that had never been routed through the translation layer, so it
-  stayed Chinese in the English interface too.
-* Fix: the line reads `theme.current().name` through `tr()` (so theme names follow the interface
-  language: `Hakimi (Cat)`, `HarmonyOS`), the info block became a `trf` template with five
-  placeholders plus an English translation, and a lightweight 500 ms timer keeps an already-open
-  About dialog in sync when the theme is switched elsewhere.
-* New `tests/test_about_style.py` (5 tests / 7 subtests): all seven themes show their own name,
-  the hard-coded XP string is gone, the text updates after a theme switch, both languages render
-  correctly, and a static check prevents the string from being hard-coded again.
+* 现象：无论用哪套主题，「关于」都显示「界面风格：Windows XP (Luna)」。
+* 原因：这段文案在 `AboutPanel` 里**写死**成字符串，从未读过当前主题；
+  而且整段 info 是普通 f-string，没有接入翻译层，英文界面下这一段仍是中文。
+* 修复：「界面风格」读取 `theme.current().name` 并过 `tr()`，主题名同样跟随界面语言
+  （英文下显示 `Hakimi (Cat)` / `HarmonyOS`）；整段 info 改成带 5 个占位符的 `trf` 模板
+  并补英文译文；面板内加 500ms 轻量定时器同步文本，已经打开的「关于」也会随主题切换立刻更新。
+* 新增 `tests/test_about_style.py`（5 个用例 / 7 个子测试），含防止再次写死的静态检查。
 
-**Verification**: `pytest` 211 passed / 206 subtests passed; `ruff check litebrowser tests` clean;
-user data formats unchanged. The affected screenshots (the Hakimi window and the About dialog
-showing `界面风格：哈基米（猫猫）`) were re-taken.
+**4. 其它**
+
+* 重新截取受影响的截图：哈基米主题整窗、以及展示「界面风格：哈基米（猫猫）」的「关于」；
+* 本地全量 211 个用例 / 206 个子测试通过，`ruff` 无告警；用户数据格式未改动。
 
 ### 1.7.2
 
@@ -1284,6 +1274,63 @@ The same information is available inside the program under "Settings → About l
 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
+
+### 1.7.3
+
+**1. The home page could fail to load from some entry points (fixed)**
+
+* Symptom: after opening the browser, **Home** did not load — the address in the bar looked right
+  but the page never opened.
+* Cause: a home page is very often written without a scheme (`cn.bing.com`) or even as a keyword.
+  `normalize_homepage()` existed to fix exactly that, but **only the startup path called it**:
+  the toolbar **Home** button, the built-in error page's **Back to home** command and the
+  **+ New tab** path passed the raw configuration value straight through.
+* Fix: a single resolution point, `MainWindow.home_url()` — it adds the missing scheme
+  (`cn.bing.com` → `https://cn.bing.com`, `localhost:8123` → `http://localhost:8123`),
+  sends a keyword to the default search engine, falls back to the default home page when the value
+  is empty, and **all four entry points now go through it**.
+* New `tests/test_home_url.py` (8 tests / 15 subtests), including a static check that no code
+  path reads `config.homepage` directly any more.
+
+**2. The Hakimi (cat) theme was redrawn in a cuter style**
+
+The 1.7.2 Hakimi theme did not land well: a muddy brown-orange palette, and a paw hard-stacked on
+top of an arrow (stop looked like candy floss with a cross, the refresh ring was broken by its
+arrowhead, and the paw inside small tool icons turned into noise). It is now:
+
+* **Palette**: soft sakura pink — title bar `#FFE7F0 → #FFA8C8`, cream panels `#FFF8FB`,
+  rose borders `#F2B9CE`, pink accent `#FF7BA9`; corner radius up from 12 to 14,
+  nav pills radius 14 / height 34.
+* **Back / forward**: chubby rounded arrows with the paw tucked into the arrow's natural opening
+  instead of overlapping it; the pad has an inner highlight.
+* **Stop**: a chubby solid cross with a paw **knocked out** of its centre — one silhouette plus
+  negative space, clean instead of muddy.
+* **Refresh**: a thick ring arrow with the paw centred inside it.
+* **Home**: a **house with cat ears** plus a paw in the doorway — instantly readable and the cutest
+  of the set.
+* New `_paw_hole()` uses `CompositionMode_Clear` to punch paws out of solid silhouettes, which
+  stays legible down to 16 px; a coordinate bug (a ratio multiplied by `s` twice, drawing the arrow
+  off-canvas) was fixed along the way.
+* `tests/test_ui_themes.py` gained `CatCuteStyleTests` (6 tests) locking in the pink palette,
+  light caption, paw colours, soft radii, uniqueness against other styles, and non-blank icons.
+
+**3. The About dialog's "UI style" line now follows the current UI**
+
+* Symptom: the About dialog always said `界面风格：Windows XP (Luna)` regardless of the active theme.
+* Cause: that line was **hard-coded** in `AboutPanel` and never read the current theme; the whole
+  info block was a plain f-string that had never been routed through the translation layer, so it
+  stayed Chinese in the English interface too.
+* Fix: the line reads `theme.current().name` through `tr()` (so theme names follow the interface
+  language: `Hakimi (Cat)`, `HarmonyOS`), the info block became a `trf` template with five
+  placeholders plus an English translation, and a lightweight 500 ms timer keeps an already-open
+  About dialog in sync when the theme is switched elsewhere.
+* New `tests/test_about_style.py` (5 tests / 7 subtests): all seven themes show their own name,
+  the hard-coded XP string is gone, the text updates after a theme switch, both languages render
+  correctly, and a static check prevents the string from being hard-coded again.
+
+**Verification**: `pytest` 211 passed / 206 subtests passed; `ruff check litebrowser tests` clean;
+user data formats unchanged. The affected screenshots (the Hakimi window and the About dialog
+showing `界面风格：哈基米（猫猫）`) were re-taken.
 
 ### 1.7.2
 
