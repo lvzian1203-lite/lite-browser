@@ -1016,7 +1016,7 @@ class MainWindow(XPWindow):
         if target.startswith("home"):
             engine._error_url = ""
             engine._blocked_url = ""
-            engine.load(self.config.homepage)
+            engine.load(self.home_url())
             return
         if target.startswith("allow?"):
             query = parse_qs(target[6:])
@@ -1168,7 +1168,29 @@ class MainWindow(XPWindow):
             last = str(self.config.get("last_url") or "").strip()
             if last and not last.lower().startswith(("file:", "data:")):
                 return self.normalize_homepage(last)
-        return self.normalize_homepage(self.config.homepage)
+        return self.home_url()
+
+    def home_url(self) -> str:
+        """当前生效的首页地址（**所有入口都必须走这里**）。
+
+        配置里的首页常常是 ``cn.bing.com`` 这种没有协议头的写法，
+        也可能被填成关键字。启动路径以前会补全，但「主页」按钮、
+        错误页的「回到主页」和「＋ 新标签页」是直接把原始配置丢给内核的，
+        于是这些入口会**加载失败**（地址看着对，页面却打不开）。
+        统一在这里处理：补协议头；实在不是网址就交给搜索引擎。
+        """
+        raw = str(self.config.homepage or "").strip()
+        target = self.normalize_homepage(raw)
+        # 补全后仍没有协议头，说明填的是关键字而不是网址
+        if target and not re.match(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:", target):
+            try:
+                return self.config.search_url(target)
+            except Exception as lite_exc:  # noqa: BLE001 - 搜索引擎不可用时回退默认首页
+                log.debug("首页关键字转搜索失败：%s", lite_exc)
+                from .config import DEFAULT_HOMEPAGE
+
+                return DEFAULT_HOMEPAGE
+        return target
 
     @staticmethod
     def normalize_homepage(text: str) -> str:
@@ -1275,7 +1297,7 @@ class MainWindow(XPWindow):
         return page
 
     def go_home(self) -> None:
-        self.navigate(self.config.homepage)
+        self.navigate(self.home_url())
 
     def _update_navigation(self, engine: BrowserEngine) -> None:
         self.act_back.setEnabled(engine.can_go_back())
@@ -1597,7 +1619,7 @@ class MainWindow(XPWindow):
             if widget is not None:
                 widget.deleteLater()
         self._switching = False
-        self.new_tab(self.config.homepage)
+        self.new_tab(self.home_url())
 
     def export_plain_dialog(self) -> None:
         if self.vault is None:
