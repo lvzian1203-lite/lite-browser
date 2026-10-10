@@ -17,7 +17,7 @@
 还内置了 **Ruffle**（开源 Flash 运行时，无广告），Flash 小游戏网站可以直接游玩；
 以及**手动标记屏蔽网页广告**与**自动拦截弹窗**。
 
-> 作者：**lvzian**　版本：**1.7.2**　许可证：**MIT**　界面语言：**中文（简体）/ English**
+> 作者：**lvzian**　版本：**1.7.3**　许可证：**MIT**　界面语言：**中文（简体）/ English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -34,8 +34,9 @@
 ### 界面风格
 
 每套主题的**导航按钮布局与图标都按对应系统重做**：XP/98 为图标+文字，Win7 为连体 Aero 按钮，
-Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底，哈基米（Win11 风格）为胶囊悬停底
-且按钮图标全部带猫爪元素。
+Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
+哈基米走**可爱猫猫风**：樱花粉配色、圆胖粗描边图标，猫爪点缀在每个按钮上
+（后退/前进的猫爪在箭头开口处、停止是叉号里镂空的猫爪、主页是猫耳朵小屋）。
 
 | Windows XP (Luna) | Windows 98 | Windows 7 (Aero) |
 | --- | --- | --- |
@@ -45,7 +46,7 @@ Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底，哈�
 | --- | --- | --- |
 | ![Win81](docs/screenshot-theme-win81.png) | ![Win10](docs/screenshot-theme-win10.png) | ![鸿蒙](docs/screenshot-theme-harmony.png) |
 
-| 哈基米（Win11 风格 + 猫爪图标） | 深色模式 |
+| 哈基米（可爱猫猫风：樱花粉 + 猫爪） | 深色模式 |
 | --- | --- |
 | ![哈基米](docs/screenshot-theme-cat.png) | ![深色](docs/screenshot-theme-dark.png) |
 
@@ -407,7 +408,7 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 ## 九、关于
 
 - 名称：**lite browser**
-- 版本：**1.7.2**
+- 版本：**1.7.3**
 - 作者：**lvzian**
 - 界面风格：Windows XP (Luna) / 98 / 7 / 8.1 / 10（可切换，支持深色模式与自定义边框色）
 - 版权：Copyright (C) 2026 lvzian
@@ -422,6 +423,63 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
+
+### 1.7.3
+
+**1. The home page could fail to load from some entry points (fixed)**
+
+* Symptom: after opening the browser, **Home** did not load — the address in the bar looked right
+  but the page never opened.
+* Cause: a home page is very often written without a scheme (`cn.bing.com`) or even as a keyword.
+  `normalize_homepage()` existed to fix exactly that, but **only the startup path called it**:
+  the toolbar **Home** button, the built-in error page's **Back to home** command and the
+  **+ New tab** path passed the raw configuration value straight through.
+* Fix: a single resolution point, `MainWindow.home_url()` — it adds the missing scheme
+  (`cn.bing.com` → `https://cn.bing.com`, `localhost:8123` → `http://localhost:8123`),
+  sends a keyword to the default search engine, falls back to the default home page when the value
+  is empty, and **all four entry points now go through it**.
+* New `tests/test_home_url.py` (8 tests / 15 subtests), including a static check that no code
+  path reads `config.homepage` directly any more.
+
+**2. The Hakimi (cat) theme was redrawn in a cuter style**
+
+The 1.7.2 Hakimi theme did not land well: a muddy brown-orange palette, and a paw hard-stacked on
+top of an arrow (stop looked like candy floss with a cross, the refresh ring was broken by its
+arrowhead, and the paw inside small tool icons turned into noise). It is now:
+
+* **Palette**: soft sakura pink — title bar `#FFE7F0 → #FFA8C8`, cream panels `#FFF8FB`,
+  rose borders `#F2B9CE`, pink accent `#FF7BA9`; corner radius up from 12 to 14,
+  nav pills radius 14 / height 34.
+* **Back / forward**: chubby rounded arrows with the paw tucked into the arrow's natural opening
+  instead of overlapping it; the pad has an inner highlight.
+* **Stop**: a chubby solid cross with a paw **knocked out** of its centre — one silhouette plus
+  negative space, clean instead of muddy.
+* **Refresh**: a thick ring arrow with the paw centred inside it.
+* **Home**: a **house with cat ears** plus a paw in the doorway — instantly readable and the cutest
+  of the set.
+* New `_paw_hole()` uses `CompositionMode_Clear` to punch paws out of solid silhouettes, which
+  stays legible down to 16 px; a coordinate bug (a ratio multiplied by `s` twice, drawing the arrow
+  off-canvas) was fixed along the way.
+* `tests/test_ui_themes.py` gained `CatCuteStyleTests` (6 tests) locking in the pink palette,
+  light caption, paw colours, soft radii, uniqueness against other styles, and non-blank icons.
+
+**3. The About dialog's "UI style" line now follows the current UI**
+
+* Symptom: the About dialog always said `界面风格：Windows XP (Luna)` regardless of the active theme.
+* Cause: that line was **hard-coded** in `AboutPanel` and never read the current theme; the whole
+  info block was a plain f-string that had never been routed through the translation layer, so it
+  stayed Chinese in the English interface too.
+* Fix: the line reads `theme.current().name` through `tr()` (so theme names follow the interface
+  language: `Hakimi (Cat)`, `HarmonyOS`), the info block became a `trf` template with five
+  placeholders plus an English translation, and a lightweight 500 ms timer keeps an already-open
+  About dialog in sync when the theme is switched elsewhere.
+* New `tests/test_about_style.py` (5 tests / 7 subtests): all seven themes show their own name,
+  the hard-coded XP string is gone, the text updates after a theme switch, both languages render
+  correctly, and a static check prevents the string from being hard-coded again.
+
+**Verification**: `pytest` 211 passed / 206 subtests passed; `ruff check litebrowser tests` clean;
+user data formats unchanged. The affected screenshots (the Hakimi window and the About dialog
+showing `界面风格：哈基米（猫猫）`) were re-taken.
 
 ### 1.7.2
 
@@ -822,7 +880,7 @@ Rendering is handled by two Chromium engines, chosen automatically:
 A built-in **Ruffle** runtime (the open-source Flash player, with no ads) lets Flash game sites run
 directly, and the browser also offers **manual marking of web ads** for blocking plus **automatic popup blocking**.
 
-> Author: **lvzian**　Version: **1.7.2**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
+> Author: **lvzian**　Version: **1.7.3**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -1211,7 +1269,7 @@ Delete the `%APPDATA%\LiteBrowser` folder and start the program again.
 ## 9. About
 
 - Name: **lite browser**
-- Version: **1.7.2**
+- Version: **1.7.3**
 - Author: **lvzian**
 - Interface styles: Windows XP (Luna) / 98 / 7 / 8.1 / 10 (switchable, with dark mode and a custom border colour)
 - Copyright: Copyright (C) 2026 lvzian
