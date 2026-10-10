@@ -201,15 +201,23 @@ class AboutPanel(QWidget):
         line.setProperty("role", "hline")
         layout.addWidget(line)
 
-        info = QLabel(
-            f"渲染引擎：{engine_name}\n"
-            f"内核版本：{engine_version}\n"
-            f"视频解码：{codec_text}\n"
-            f"界面风格：Windows XP (Luna)\n"
-            f"{COPYRIGHT}"
-        )
-        info.setProperty("role", "info")
-        layout.addWidget(info)
+        # 这段文案必须随界面语言变化，所以整段做成带占位符的模板；
+        # 「界面风格」还要随**当前主题**变化（原先写死成 Windows XP）。
+        self._engine_name = engine_name
+        self._engine_version = engine_version
+        self._codec_text = codec_text
+        self._theme_id = ""
+        self.info = QLabel()
+        self.info.setProperty("role", "info")
+        layout.addWidget(self.info)
+        self.refresh_info()
+
+        # 主题可能在「设置 → 外观」或菜单里被切换，定时把这段文本同步过来，
+        # 这样已经打开的「关于」也会立刻跟着变。
+        self._info_timer = QTimer(self)
+        self._info_timer.setInterval(500)
+        self._info_timer.timeout.connect(self.refresh_info)
+        self._info_timer.start()
 
         tip = QLabel(
             tr("本程序使用 Python + PySide6 编写。\n"
@@ -218,6 +226,22 @@ class AboutPanel(QWidget):
         tip.setProperty("role", "hint")
         layout.addWidget(tip)
         layout.addStretch(1)
+
+    def theme_display_name(self) -> str:
+        """当前界面风格的显示名（随主题 + 界面语言变化）。"""
+        return tr(theme.current().name)
+
+    def refresh_info(self) -> None:
+        """刷新信息块；主题没变时直接返回，避免无谓重绘。"""
+        spec = theme.current()
+        if spec.id == self._theme_id and self.info.text():
+            return
+        self._theme_id = spec.id
+        self.info.setText(trf(
+            "渲染引擎：{0}\n内核版本：{1}\n视频解码：{2}\n界面风格：{3}\n{4}",
+            self._engine_name, self._engine_version, self._codec_text,
+            self.theme_display_name(), COPYRIGHT,
+        ))
 
 
 class AboutDialog(XPDialog):

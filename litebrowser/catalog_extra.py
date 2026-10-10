@@ -51,6 +51,10 @@ EXTRA: dict[str, str] = {
     '作者：': 'Author: ',
     '版权：': 'License: ',
 
+    # ---- 「关于」信息块（含界面风格，随主题与语言变化）----
+    '渲染引擎：{0}\n内核版本：{1}\n视频解码：{2}\n界面风格：{3}\n{4}':
+        'Rendering engine: {0}\nEngine version: {1}\nVideo decoding: {2}\nUI style: {3}\n{4}',
+
     # ---- 其它固定文案 ----
     "中文（简体）": "Chinese (Simplified)",
     "界面语言已切换为 {0}。\n菜单与对话框将在重新启动程序后全部生效。":
