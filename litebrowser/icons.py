@@ -699,13 +699,16 @@ def _draw_cat(p: QPainter, s: float) -> None:
 #   modern  —— Win10/Edge：Fluent 细线箭头，无外框
 #   harmony —— 鸿蒙：粗描边圆头 + 圆形悬停底
 #   paw     —— 哈基米（Win11 风格）：圆角胶囊 + 猫爪元素，同时保持功能可辨识
-CAT_PAW = QColor("#E8892E")
-CAT_PAW_DARK = QColor("#B4701E")
-CAT_PAW_LIGHT = QColor("#FFC97A")
+# 可爱风配色：肉垫是柔和的樱花粉，描边用稍深的玫红保证可辨识度
+CAT_PAW = QColor("#FF8FB8")
+CAT_PAW_DARK = QColor("#D9628F")
+CAT_PAW_LIGHT = QColor("#FFC7DC")
+CAT_OUTLINE = QColor("#C2557F")
 
 
 def _paw_pad(p: QPainter, cx: float, cy: float, r: float,
-             color: QColor = CAT_PAW, *, toes: int = 3, opacity: int = 255) -> None:
+             color: QColor = CAT_PAW, *, toes: int = 3, opacity: int = 255,
+             highlight: bool = True) -> None:
     """画一个猫爪掌心（含脚趾），供哈基米主题的图标复用。"""
     saved = p.save()
     tint = QColor(color)
@@ -719,6 +722,30 @@ def _paw_pad(p: QPainter, cx: float, cy: float, r: float,
     for index in range(toes):
         offset = (index - (toes - 1) / 2.0) * (spread / max(1, toes - 1) * 1.35)
         p.drawEllipse(QPointF(cx + offset, cy - r * 1.42), r * 0.40, r * 0.46)
+    if highlight:
+        # 掌心内侧再点一块更浅的粉色：肉垫的"软"感全靠它
+        gloss = QColor(CAT_PAW_LIGHT)
+        gloss.setAlpha(opacity)
+        p.setBrush(gloss)
+        p.drawEllipse(QRectF(cx - r * 0.52, cy - r * 0.42, r * 1.04, r * 0.80))
+    p.restore()
+
+
+def _paw_hole(p: QPainter, cx: float, cy: float, r: float, *, toes: int = 3) -> None:
+    """在实心剪影上挖出一枚猫爪（负空间）。
+
+    比"再画一个猫爪"干净得多：造型只有一个轮廓，
+    猫爪靠镂空透出背景，缩到 16px 也不会糊成一团。
+    """
+    saved = p.save()
+    p.setCompositionMode(QPainter.CompositionMode_Clear)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(0, 0, 0, 255))
+    p.drawEllipse(QRectF(cx - r, cy - r * 0.78, r * 2.0, r * 1.56))
+    spread = r * 1.30
+    for index in range(toes):
+        offset = (index - (toes - 1) / 2.0) * (spread / max(1, toes - 1) * 1.30)
+        p.drawEllipse(QPointF(cx + offset, cy - r * 1.46), r * 0.38, r * 0.44)
     p.restore()
 
 
@@ -960,56 +987,88 @@ def _draw_home_harmony(p: QPainter, s: float) -> None:
     p.drawRect(QRectF(s * 0.24, s * 0.46, s * 0.52, s * 0.38))
 
 
-# -- 哈基米（Win11 风格 + 猫爪）：功能可辨识 + 猫爪元素 --------------------- #
+# -- 哈基米（可爱猫猫风）：粗圆描边 + 猫爪点缀（不重叠） ---------------------- #
+def _cat_chevron(p: QPainter, s: float, direction: int, *, paw_x: float) -> None:
+    """圆胖的粗描边箭头，开口处点一枚猫爪。"""
+    _stroke(p, CAT_PAW_DARK, max(2.4, s * 0.17))
+    path = QPainterPath()
+    # 注意：near/far 是**比例**（0~1），只能乘一次 s
+    near, far = 0.32 * s, 0.68 * s
+    if direction < 0:
+        path.moveTo(far, 0.21 * s)
+        path.lineTo(near, 0.50 * s)
+        path.lineTo(far, 0.79 * s)
+    else:
+        path.moveTo(s - far, 0.21 * s)
+        path.lineTo(s - near, 0.50 * s)
+        path.lineTo(s - far, 0.79 * s)
+    p.drawPath(path)
+    _paw_pad(p, s * paw_x, s * 0.52, s * 0.135, CAT_PAW, toes=3)
+
+
 def _draw_back_paw(p: QPainter, s: float) -> None:
-    """后退：左向箭头，箭头尾部是一枚猫爪（三趾，靠后摆放不挡箭头）。"""
-    color = CAT_PAW_DARK
-    _chevron(p, s, s * 0.60, s * 0.50, s * 0.19, max(1.8, s * 0.125), -1, color)
-    _paw_pad(p, s * 0.25, s * 0.52, s * 0.145, CAT_PAW, toes=3)
+    """后退：粗圆左箭头，开口处一枚粉色猫爪。"""
+    _cat_chevron(p, s, -1, paw_x=0.76)
 
 
 def _draw_forward_paw(p: QPainter, s: float) -> None:
-    """前进：右向箭头，箭头尾部是一枚猫爪（三趾）。"""
-    color = CAT_PAW_DARK
-    _chevron(p, s, s * 0.40, s * 0.50, s * 0.19, max(1.8, s * 0.125), 1, color)
-    _paw_pad(p, s * 0.75, s * 0.52, s * 0.145, CAT_PAW, toes=3)
+    """前进：粗圆右箭头，开口处一枚粉色猫爪。"""
+    _cat_chevron(p, s, 1, paw_x=0.24)
 
 
 def _draw_stop_paw(p: QPainter, s: float) -> None:
-    """停止：猫爪掌心托住一个叉号（叉号依旧醒目）。"""
-    _paw_pad(p, s * 0.50, s * 0.62, s * 0.26, CAT_PAW_LIGHT, toes=3, opacity=220)
-    _stroke(p, QColor("#B3352A"), max(1.8, s * 0.13))
-    p.drawLine(QPointF(s * 0.32, s * 0.28), QPointF(s * 0.68, s * 0.64))
-    p.drawLine(QPointF(s * 0.68, s * 0.28), QPointF(s * 0.32, s * 0.64))
+    """停止：圆胖实心叉号，中心镂空一枚猫爪（造型只有一个，干净不糊）。"""
+    p.setPen(Qt.NoPen)
+    p.setBrush(CAT_PAW_DARK)
+    arm = s * 0.125
+    length = s * 0.70
+    for angle in (45.0, -45.0):
+        p.save()
+        p.translate(s * 0.50, s * 0.50)
+        p.rotate(angle)
+        p.drawRoundedRect(QRectF(-length / 2, -arm, length, arm * 2), arm, arm)
+        p.restore()
+    _paw_hole(p, s * 0.50, s * 0.50, s * 0.098)
 
 
 def _draw_refresh_paw(p: QPainter, s: float) -> None:
-    """刷新：环形箭头，圆心是一枚猫爪。"""
-    color = CAT_PAW_DARK
-    _stroke(p, color, max(1.7, s * 0.115))
-    p.drawArc(QRectF(s * 0.14, s * 0.14, s * 0.72, s * 0.72), 70 * 16, 250 * 16)
-    p.setBrush(color)
+    """刷新：粗圆环箭头，圆心留出足够空白放一枚猫爪。"""
+    _stroke(p, CAT_PAW_DARK, max(2.0, s * 0.135))
+    ring = QRectF(s * 0.15, s * 0.15, s * 0.70, s * 0.70)
+    p.drawArc(ring, 100 * 16, 245 * 16)
+    # 箭头：贴在弧的起点（右侧偏上），朝右下
     p.setPen(Qt.NoPen)
-    tip = QPointF(s * 0.80, s * 0.34)
-    p.drawPolygon(QPolygonF([tip,
-                             QPointF(tip.x() - s * 0.20, tip.y() - s * 0.01),
-                             QPointF(tip.x() - s * 0.01, tip.y() + s * 0.19)]))
-    _paw_pad(p, s * 0.50, s * 0.56, s * 0.15, CAT_PAW, toes=2)
+    p.setBrush(CAT_PAW_DARK)
+    p.drawPolygon(QPolygonF([
+        QPointF(s * 0.83, s * 0.27),
+        QPointF(s * 0.62, s * 0.20),
+        QPointF(s * 0.70, s * 0.47),
+    ]))
+    # 圆心猫爪（半径留出空隙，不与圆环粘连）
+    _paw_pad(p, s * 0.50, s * 0.55, s * 0.112, CAT_PAW, toes=2)
 
 
 def _draw_home_paw(p: QPainter, s: float) -> None:
-    """主页：小屋 + 屋顶上的猫脚印。"""
-    color = CAT_PAW_DARK
-    _stroke(p, color, max(1.6, s * 0.105))
+    """主页：**带猫耳朵的小屋**，门里一枚粉色猫爪。"""
+    _stroke(p, CAT_PAW_DARK, max(2.2, s * 0.145))
     roof = QPainterPath()
-    roof.moveTo(s * 0.10, s * 0.48)
-    roof.lineTo(s * 0.50, s * 0.16)
-    roof.lineTo(s * 0.90, s * 0.48)
+    roof.moveTo(s * 0.12, s * 0.50)
+    roof.lineTo(s * 0.50, s * 0.22)
+    roof.lineTo(s * 0.88, s * 0.50)
     p.drawPath(roof)
-    p.setBrush(Qt.NoBrush)
-    p.drawRect(QRectF(s * 0.22, s * 0.46, s * 0.56, s * 0.38))
-    p.drawRect(QRectF(s * 0.42, s * 0.62, s * 0.16, s * 0.22))
-    _paw_pad(p, s * 0.50, s * 0.34, s * 0.10, CAT_PAW, toes=3, opacity=235)
+    p.drawRect(QRectF(s * 0.24, s * 0.48, s * 0.52, s * 0.36))
+    # 两只猫耳朵：实心小三角压在屋顶两侧
+    p.setPen(Qt.NoPen)
+    p.setBrush(CAT_PAW_DARK)
+    p.drawPolygon(QPolygonF([
+        QPointF(s * 0.24, s * 0.38), QPointF(s * 0.26, s * 0.15),
+        QPointF(s * 0.45, s * 0.31),
+    ]))
+    p.drawPolygon(QPolygonF([
+        QPointF(s * 0.76, s * 0.38), QPointF(s * 0.74, s * 0.15),
+        QPointF(s * 0.55, s * 0.31),
+    ]))
+    _paw_pad(p, s * 0.50, s * 0.68, s * 0.105, CAT_PAW, toes=3)
 
 
 # --------------------------------------------------------------------------- #

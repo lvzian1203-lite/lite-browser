@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("LITE_BROWSER_DATA_DIR", str(Path(__file__).resolve().parent / "_data"))
 
+from PySide6.QtGui import QColor  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from litebrowser import icons, theme  # noqa: E402
@@ -195,6 +196,67 @@ class StylesheetTests(unittest.TestCase):
     def test_cat_theme_uses_translucent_hover(self) -> None:
         qss = theme.stylesheet(theme.THEMES["cat"])
         self.assertIn("rgba(", qss, "哈基米（Win11 风格）用半透明悬停底色")
+
+
+class CatCuteStyleTests(unittest.TestCase):
+    """哈基米主题的「可爱风」设计要求（v1.7.3 重绘）。
+
+    回归背景：v1.7.2 的哈基米主题是暗棕橙配色，猫爪与箭头两个元素硬叠在一起，
+    实测观感"不及预期"。本版改为柔和樱花粉 + 圆胖描边，猫爪放在自然空白处，
+    主页用"猫耳朵小屋"。这里把几条关键设计固化成测试。
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        theme.set_current(theme.spec_for("cat", "light", ""))
+        icons.clear_cache()
+
+    def test_palette_is_pink_not_brown(self) -> None:
+        """主色调必须是粉色系（红分量最高、蓝高于绿），而不是原来的棕橙。"""
+        spec = theme.spec_for("cat", "light", "")
+        for name, value in (("highlight", spec.highlight), ("caption_bottom", spec.caption_bottom),
+                            ("border", spec.border)):
+            colour = QColor(value)
+            with self.subTest(field=name, value=value):
+                self.assertGreater(colour.red(), colour.green(), f"{name} 应为粉色系")
+                self.assertGreater(colour.blue(), colour.green(), f"{name} 应为粉色系")
+
+    def test_caption_is_light_and_soft(self) -> None:
+        """标题栏要浅（可爱风不能是深色标题栏）。"""
+        spec = theme.spec_for("cat", "light", "")
+        for value in (spec.caption_top, spec.caption_mid, spec.caption_bottom):
+            colour = QColor(value)
+            self.assertGreater(colour.lightness(), 150, f"{value} 太深了")
+
+    def test_paw_colours_are_pink(self) -> None:
+        """图标里的肉垫颜色同样是粉色系。"""
+        for colour in (icons.CAT_PAW, icons.CAT_PAW_LIGHT, icons.CAT_OUTLINE):
+            self.assertGreater(colour.red(), colour.green())
+            self.assertGreater(colour.blue(), colour.green())
+
+    def test_rounded_corners_are_soft(self) -> None:
+        spec = theme.spec_for("cat", "light", "")
+        self.assertGreaterEqual(spec.rounded, 14)
+        self.assertGreaterEqual(spec.nav_radius, 13)
+
+    def test_cat_icons_differ_from_other_styles(self) -> None:
+        """哈基米的导航图标必须与其它系统风格不同（否则重绘没生效）。"""
+        for name in ("back", "forward", "stop", "refresh", "home"):
+            cat = ink(icons.pixmap(name, 40, "fluent"))
+            for style in ("modern", "harmony", "flat", "aero"):
+                other = ink(icons.pixmap(name, 40, style))
+                self.assertNotEqual(cat, other, f"{name} 与 {style} 的着墨完全相同，说明没重绘")
+
+    def test_cat_nav_icons_are_not_blank(self) -> None:
+        for name in ("back", "forward", "stop", "refresh", "home"):
+            image = icons.pixmap(name, 32, "fluent").toImage()
+            painted = sum(
+                1
+                for x in range(image.width())
+                for y in range(image.height())
+                if image.pixelColor(x, y).alpha() > 20
+            )
+            self.assertGreater(painted, 80, f"{name} 画得太少，可能是空图标")
 
 
 if __name__ == "__main__":
