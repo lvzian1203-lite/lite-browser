@@ -9,6 +9,7 @@ lite browser 从 **v1.1.0086** 到 **v1.6.95** 的完整更新记录（按版本
 
 | 版本 | 日期 | 一句话概括 |
 | --- | --- | --- |
+| [1.7.4](#174) | 2026-10-11 | 修复英文界面工具栏按钮被挤出可视区、空白页黑屏、创建桌面快捷方式.bat 无法运行；测试跨平台修复 |
 | [1.7.3](#173) | 2026-10-11 | 修复首页在部分入口无法加载、哈基米主题重绘为可爱风、「关于」的界面风格随当前主题变化 |
 | [1.7.2](#172) | 2026-10-11 | 各系统风格导航按钮与图标重构并删除 win11 主题、新增中英双语界面、修复 4 个国际化缺陷、README 中英双语并重截全部截图 |
 | [1.7.1](#171) | 2026-10-06 | 修复多标签页错误页互相覆盖、地址栏回车失效、历史记录写盘开销、解密工具依赖 Qt |
@@ -24,6 +25,97 @@ lite browser 从 **v1.1.0086** 到 **v1.6.95** 的完整更新记录（按版本
 > 日期为对应版本的构建 / 发布时间。
 
 ---
+
+## 1.7.4
+
+发布日期：2026-10-11
+
+### 一、修复英文界面下工具栏按钮被挤出可视区
+
+**现象**：同一窗口宽度下，中文 XP 工具栏可见「后退 … 下载 历史 无痕 设置」，
+切到英文后只剩到「下载」——**历史 / 无痕 / 设置三个入口消失**
+（快捷键仍在、功能没坏，但入口不见了）。
+
+**根因**：经典主题用「图标 + 文字」按钮，英文标签明显更长
+（主页 → Home page、收藏夹 → Favorites、无痕 → Incognito）。
+新增测试实测各按钮 sizeHint 之和：
+
+| 组合 | 宽度 |
+| --- | --- |
+| 中文 XP（文字+图标） | 800px |
+| 英文 XP（文字+图标） | **1030px（+29%）** |
+| 英文 XP（仅图标） | **356px** |
+
+所有 action 都是无条件 `addAction`，宽度不足就被挤出可视区，
+而且没有 `>>` 溢出提示按钮，用户得不到任何提示。
+
+**修复**：`apply_nav_style()` 里，英文界面下经典主题自动降为纯图标
+（`if is_english(): show_text = False`）。
+只影响 XP / 98 两套经典主题，现代主题本来就是 IconOnly；
+**只改显示风格，没有删除或隐藏任何 action**——测试断言 13 个 action 在
+「中/英 × 六套主题」共 12 种组合下数量一致且都可见。
+未使用 `setExtensionEnabled`：实测 PySide6 的 QToolBar 没有这个方法。
+
+### 二、修复打开浏览器主页黑屏
+
+**现象**：空白页（`about:blank`、「使用空白页」启动、首帧之前的加载空窗）
+在界面上表现为**一片纯黑**，实测页面区域 RGB ≈ (18,18,18)。
+
+**根因**：WebView2 默认背景透明，空白文档没有内容可画，透出黑色合成面。
+
+**修复**（两处互为兜底）：
+
+* 显式设置 `controller.DefaultBackgroundColor = Color.White`。
+  **关键细节**：必须先 `clr.AddReference("System.Drawing")`，
+  否则 import 抛 ModuleNotFoundError 被 except 吞掉，表现为"设了却没效果"；
+* 在引擎就绪与 DOM 加载后注入白色底。about:blank 不执行文档创建期的注入脚本，
+  必须主动补一次。实测页面区域 (18,18,18) → **(255,255,255)**。
+
+注入的两条安全约束（都踩过坑）：只在 html 与 body **都**没有背景时才补
+（inline 样式优先级高于样式表，否则会顶掉网站自己的背景色）；
+且只设 html 不设 body（CSS 规定 body 背景会传播到画布，但给 html 设了背景后
+传播失效，body 只覆盖自身内容高度）。修正后复验：
+空白页 (255,255,255)、演示页 (247,249,252) 各自正确。
+
+### 三、修复「创建桌面快捷方式.bat」不能运行
+
+**现象**（真实执行捕获）：
+
+    'E' is not recognized as an internal or external command
+    Value does not fall within the expected range.
+    + ... $s.TargetPath=''; $s.WorkingDirectory=''; $s.IconLocation=''; ...
+
+**根因**：仓库里三个 `.bat` 都是 **LF-only 行尾**（0 个 CRLF）。
+cmd.exe 需要 CRLF，LF 会拆碎 `if (...)` 块与变量展开，
+于是 `%EXE%` 展开为空、命令行碎片被当成命令执行。
+
+**修复**：三个 .bat 全部转 CRLF；重写「创建桌面快捷方式.bat」，
+只把 **ASCII** 传给 PowerShell（中文经 cmd → PowerShell 传递时编码易被误解），
+路径改用 `$env:` 传参并增加失败分支。
+实测快捷方式生成成功，TargetPath / WorkingDirectory / IconLocation / Description
+全部正确、目标存在、退出码 0。
+
+### 四、测试跨平台修复（Linux 上 4 个用例失败）
+
+`tests/test_engine_pages.py` 的 `_path_of()` 用 `lstrip("/")` 还原 file:// 路径，
+只对 Windows 成立：POSIX 的 `file:///tmp/x.html` 路径部分本身是绝对路径，
+去掉前导斜杠就变成相对路径。改用 `urllib.request.url2pathname()`
+（必须传 `urlsplit(...).path`，传完整 URL 会把 `file:///` 留在结果里）。
+
+### 五、文档
+
+* 重新截取 `screenshot-main.png`（中文，状态栏 v1.7.4）、
+  `screenshot-en-main.png`（英文，可见按钮齐全）；
+* `screenshot-flash.png` 改为**内置 Ruffle 实际运行 Flash 小游戏**的画面，
+  不再与 `screenshot-video-check.png` 共用同一张图；
+* 删除与 `screenshot-main.png` 内容完全相同的 `screenshot-theme-xp.png`
+  （两个文件 MD5 一致，白占 208KB），README 引用改为 `screenshot-main.png`；
+* `docs/` 内已无重复 MD5。
+
+### 验收
+
+* 本地：`pytest` **225 passed, 236 subtests passed**；`ruff check litebrowser tests` 无告警。
+* 用户数据格式未变；未改动 `safefetch.py`；未删除任何工具栏 action。
 
 ## 1.7.3
 

@@ -17,7 +17,7 @@
 还内置了 **Ruffle**（开源 Flash 运行时，无广告），Flash 小游戏网站可以直接游玩；
 以及**手动标记屏蔽网页广告**与**自动拦截弹窗**。
 
-> 作者：**lvzian**　版本：**1.7.3**　许可证：**MIT**　界面语言：**中文（简体）/ English**
+> 作者：**lvzian**　版本：**1.7.4**　许可证：**MIT**　界面语言：**中文（简体）/ English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -27,7 +27,7 @@
 
 ### 内置无广告 Flash 与广告屏蔽
 
-| 用 Ruffle 运行 Flash 小游戏（4399 等） | 手动标记并屏蔽广告元素（Ctrl+Shift+A） |
+| 内置 Ruffle 运行 Flash 小游戏（无需插件、无广告） | 手动标记并屏蔽广告元素（Ctrl+Shift+A） |
 | --- | --- |
 | ![Flash](docs/screenshot-flash.png) | ![广告屏蔽](docs/screenshot-adblock.png) |
 
@@ -40,7 +40,7 @@ Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
 
 | Windows XP (Luna) | Windows 98 | Windows 7 (Aero) |
 | --- | --- | --- |
-| ![WinXP](docs/screenshot-theme-xp.png) | ![Win98](docs/screenshot-theme-win98.png) | ![Win7](docs/screenshot-theme-win7.png) |
+| ![WinXP](docs/screenshot-main.png) | ![Win98](docs/screenshot-theme-win98.png) | ![Win7](docs/screenshot-theme-win7.png) |
 
 | Windows 8.1 | Windows 10 | HarmonyOS（鸿蒙） |
 | --- | --- | --- |
@@ -408,7 +408,7 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 ## 九、关于
 
 - 名称：**lite browser**
-- 版本：**1.7.3**
+- 版本：**1.7.4**
 - 作者：**lvzian**
 - 界面风格：Windows XP (Luna) / 98 / 7 / 8.1 / 10（可切换，支持深色模式与自定义边框色）
 - 版权：Copyright (C) 2026 lvzian
@@ -423,6 +423,60 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
+
+### 1.7.4
+
+**1. 修复英文界面下工具栏按钮被挤出可视区**
+
+* 现象：同一窗口宽度下，中文 XP 工具栏可见「后退 … 下载 历史 无痕 设置」，
+  切到英文后只剩到「下载」——**历史 / 无痕 / 设置三个入口消失**
+  （快捷键仍在、功能没坏，但入口不见了）。
+* 原因：经典主题用「图标 + 文字」按钮，英文标签明显更长（主页 → Home page、
+  收藏夹 → Favorites、无痕 → Incognito）。实测各按钮 sizeHint 之和：
+  中文 XP **800px**、英文 XP **1030px（+29%）**、英文纯图标 **356px**。
+  所有 action 都是无条件 addAction，放不下就被挤出可视区，且没有 `>>` 溢出提示。
+* 修复：英文界面下经典主题自动降为纯图标（`if is_english(): show_text = False`）。
+  只影响 XP / 98，现代主题本来就是纯图标；**只改显示风格，没有删除或隐藏任何 action**
+  （测试断言 13 个 action 在「中/英 × 六套主题」共 12 种组合下数量一致且都可见）。
+
+**2. 修复打开浏览器主页黑屏**
+
+* 现象：空白页（`about:blank`、「使用空白页」启动、首帧之前的加载空窗）
+  表现为**一片纯黑**，实测页面区域 RGB ≈ (18,18,18)。
+* 原因：WebView2 默认背景透明，空白文档没有内容可画，透出黑色合成面。
+* 修复：显式设置 `DefaultBackgroundColor = White`
+  （**必须先 `clr.AddReference("System.Drawing")`**，否则 import 抛异常被吞、设了没效果），
+  并在引擎就绪与 DOM 加载后注入白色底（about:blank 不执行文档创建期的注入脚本）。
+  实测 (18,18,18) → **(255,255,255)**。
+  注入只在 html 与 body **都**没有背景时才动手、且只设 html——
+  否则会顶掉网站自己的背景色（inline 优先级高于样式表），
+  或让 body 背景不再铺满画布。复验：空白页 (255,255,255)、演示页 (247,249,252)。
+
+**3. 修复「创建桌面快捷方式.bat」不能运行**
+
+* 现象：执行时报 `'E' is not recognized as an internal or external command`、
+  `Value does not fall within the expected range.`，快捷方式属性全是空。
+* 原因：仓库里三个 `.bat` 都是 **LF 行尾**（0 个 CRLF），
+  而 cmd.exe 需要 CRLF——LF 会拆碎 `if (...)` 块与变量展开，`%EXE%` 于是展开为空。
+* 修复：三个 .bat 全部转 CRLF；重写创建快捷方式脚本，只把 ASCII 传给 PowerShell，
+  路径改用 `$env:` 传参并增加失败分支。实测快捷方式目标 / 工作目录 / 图标 / 说明全部正确。
+
+**4. 测试跨平台修复（Linux 上 4 个用例失败）**
+
+`tests/test_engine_pages.py` 的 `_path_of()` 用 `lstrip("/")` 还原 file:// 路径，
+只对 Windows 成立；改用 `urllib.request.url2pathname()`
+（须传 `urlsplit(...).path`，传完整 URL 会把 `file:///` 留在结果里）。
+
+**5. 文档**
+
+* 重截 `screenshot-main.png`（中文，v1.7.4）与 `screenshot-en-main.png`（英文，按钮齐全）；
+* `screenshot-flash.png` 改为**内置 Ruffle 实际运行 Flash 小游戏**的画面，
+  不再与 `screenshot-video-check.png` 共用同一张图；
+* 删除与 `screenshot-main.png` 完全相同的 `screenshot-theme-xp.png`，
+  README 引用改指 `screenshot-main.png`；`docs/` 内已无重复图片。
+
+**验收**：本地 225 个用例 / 236 个子测试通过；`ruff` 无告警；
+用户数据格式未变；未改动 `safefetch.py`；未删除任何工具栏 action。
 
 ### 1.7.3
 
@@ -870,7 +924,7 @@ Rendering is handled by two Chromium engines, chosen automatically:
 A built-in **Ruffle** runtime (the open-source Flash player, with no ads) lets Flash game sites run
 directly, and the browser also offers **manual marking of web ads** for blocking plus **automatic popup blocking**.
 
-> Author: **lvzian**　Version: **1.7.3**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
+> Author: **lvzian**　Version: **1.7.4**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -893,7 +947,7 @@ corners, Windows 10 uses thin Fluent lines, HarmonyOS uses a round hover backgro
 
 | Windows XP (Luna) | Windows 98 | Windows 7 (Aero) |
 | --- | --- | --- |
-| ![WinXP](docs/screenshot-theme-xp.png) | ![Win98](docs/screenshot-theme-win98.png) | ![Win7](docs/screenshot-theme-win7.png) |
+| ![WinXP](docs/screenshot-main.png) | ![Win98](docs/screenshot-theme-win98.png) | ![Win7](docs/screenshot-theme-win7.png) |
 
 | Windows 8.1 | Windows 10 | HarmonyOS |
 | --- | --- | --- |
@@ -1259,7 +1313,7 @@ Delete the `%APPDATA%\LiteBrowser` folder and start the program again.
 ## 9. About
 
 - Name: **lite browser**
-- Version: **1.7.3**
+- Version: **1.7.4**
 - Author: **lvzian**
 - Interface styles: Windows XP (Luna) / 98 / 7 / 8.1 / 10 (switchable, with dark mode and a custom border colour)
 - Copyright: Copyright (C) 2026 lvzian
@@ -1274,6 +1328,71 @@ The same information is available inside the program under "Settings → About l
 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
+
+### 1.7.4
+
+**1. English toolbars no longer push buttons out of view**
+
+* Symptom: at the same window width, the Chinese XP toolbar showed
+  `Back … Download | History | Incognito | Settings`, while the English one stopped at
+  `Download` — **three entries disappeared** (the shortcuts still worked, but the buttons were gone).
+* Cause: classic themes use icon + text buttons and English labels are much longer
+  (主页 → Home page, 收藏夹 → Favorites, 无痕 → Incognito). Measured button sizeHint totals:
+  中文 XP 800px, **English XP 1030px (+29 %)**, English XP with icons only **356px**.
+  Every action is added unconditionally, so anything that does not fit is pushed out of view,
+  and there is no `>>` overflow button to hint at it.
+* Fix: in `apply_nav_style()`, classic themes fall back to icons only in English
+  (`if is_english(): show_text = False`). Only XP and 98 are affected; modern themes were
+  already icon-only. **No action is removed or hidden** — a test asserts all 13 actions stay
+  present and visible across 12 language/theme combinations. `setExtensionEnabled` was not used:
+  PySide6's QToolBar does not have that method.
+
+**2. Opening the browser no longer shows a black page**
+
+* Symptom: blank documents (`about:blank`, "use blank page" startup, the window before the first
+  paint) rendered as a **solid black** page — measured RGB ≈ (18, 18, 18).
+* Cause: WebView2's background is transparent by default, so a blank document leaves the black
+  composition surface showing.
+* Fix, in two layers: set `controller.DefaultBackgroundColor = Color.White` (which **requires**
+  `clr.AddReference("System.Drawing")` first — without it the import raises ModuleNotFoundError,
+  is swallowed by the except clause, and the setting silently does nothing), and inject a white
+  background after the engine becomes ready and after DOM load, because `about:blank` never runs
+  scripts injected at document creation. Measured: (18, 18, 18) → **(255, 255, 255)**.
+* The injection is deliberately narrow: it only runs when **both** `html` and `body` have no
+  background (inline styles outrank stylesheets, so a blanket rule would override real sites),
+  and it only sets `html` (setting `html` stops the `body` background from propagating to the
+  canvas, which would otherwise shrink it to the content height). Re-verified afterwards:
+  blank page (255, 255, 255) and the sample page keeps its own (247, 249, 252).
+
+**3. "创建桌面快捷方式.bat" (create desktop shortcut) works again**
+
+* Symptom when actually run: `'E' is not recognized as an internal or external command`,
+  `Value does not fall within the expected range.` and an empty `$s.TargetPath=''`.
+* Cause: all three `.bat` files in the repository had **LF-only line endings** (zero CRLF).
+  cmd.exe needs CRLF; with LF it shreds `if (...)` blocks and variable expansion, so `%EXE%`
+  expanded to nothing and line fragments were executed as commands.
+* Fix: convert all `.bat` files to CRLF, and rewrite the shortcut script to pass **ASCII only**
+  to PowerShell (Chinese text through cmd → PowerShell gets mis-decoded), passing paths via
+  `$env:` variables and adding failure branches. Verified: the shortcut is created with the correct
+  target, working directory, icon and description, and the script exits 0.
+
+**4. Cross-platform test fix (4 tests failed on Linux)**
+
+`_path_of()` in `tests/test_engine_pages.py` restored `file://` paths with `lstrip("/")`, which only
+holds on Windows: on POSIX the path of `file:///tmp/x.html` is already absolute, so stripping the
+leading slash turns it relative. It now uses `urllib.request.url2pathname()` (passing
+`urlsplit(...).path`, not the whole URL, or `file:///` leaks into the result).
+
+**5. Documentation**
+
+* `screenshot-main.png` (Chinese, v1.7.4) and `screenshot-en-main.png` (English, all buttons visible)
+  were re-taken; `screenshot-flash.png` now shows Ruffle actually running a Flash game instead of
+  duplicating the video self-check page;
+* `screenshot-theme-xp.png` (byte-identical to `screenshot-main.png`) was deleted and the README
+  references point at `screenshot-main.png`; `docs/` has no duplicate images left.
+
+**Verification**: `pytest` 225 passed / 236 subtests passed; `ruff check litebrowser tests` clean;
+user data formats unchanged; `safefetch.py` untouched; no toolbar action removed.
 
 ### 1.7.3
 
