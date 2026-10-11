@@ -62,12 +62,22 @@ class ErrorPageIsolationTests(unittest.TestCase):
         return engine
 
     def _path_of(self, engine: _PageEngine) -> Path:
-        """从 file:// URL 还原出错页文件路径。"""
+        """从 file:// URL 还原出错页文件路径。
+
+        必须用 :func:`urllib.request.url2pathname` 而不是手工 ``lstrip("/")``：
+        Windows 的 file URL 形如 ``file:///C:/x.html``，路径部分带一个前导斜杠；
+        而 POSIX 形如 ``file:///tmp/x.html``，路径部分本身就是绝对路径——
+        手工去掉前导斜杠会把它变成相对路径，Linux 上 4 个用例因此失败
+        （被测代码本身完全正确）。
+        """
         from urllib.parse import unquote, urlsplit
+        from urllib.request import url2pathname
 
         self_url = engine.navigations[-1]
         self.assertEqual(urlsplit(self_url).scheme, "file")
-        return Path(unquote(urlsplit(self_url).path.lstrip("/")))
+        # 必须传 urlsplit(...).path：POSIX 版实现就是 unquote(pathname)，
+        # 传完整 URL 会把 "file:///" 残留在结果里。
+        return Path(url2pathname(unquote(urlsplit(self_url).path)))
 
     # -- 核心回归：两个标签页的文件不能互相影响 ---------------------------- #
     def test_second_tab_does_not_delete_first_tab_page(self) -> None:
