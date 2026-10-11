@@ -392,6 +392,18 @@ _INJECT_JS = r"""
     try { window.chrome.webview.postMessage(JSON.stringify({ __lite: 'hover', url: url || '' })); }
     catch (e) {}
   }
+  // 空白页（about:blank、新标签页、加载空窗）没有自己的背景色，
+  // WebView2 会透出黑色合成面 —— 用户看到的就是"黑屏"。
+  // 这里补一层白色底；**不加 !important**，因此真实网站的自身背景
+  // 优先级更高，不会被这层覆盖。
+  try {
+    if (document.documentElement) {
+      document.documentElement.style.backgroundColor = '#FFFFFF';
+    }
+    if (document.body) {
+      document.body.style.backgroundColor = '#FFFFFF';
+    }
+  } catch (e) {}
   document.addEventListener('mouseover', function (e) {
     var t = e.target;
     var a = (t && t.closest) ? t.closest('a') : null;
@@ -404,6 +416,26 @@ _INJECT_JS = r"""
   }, true);
 })();
 """
+
+#: 只在"背景本来就是透明"的文档上补白底。
+#: 不能无条件写 inline 样式——inline 优先级高于样式表，会把网站自己的背景色顶掉
+#: （实测演示页的 #F7F9FC 会变成纯白）。这里先读计算样式，只有透明才动手。
+_BLANK_BACKGROUND_JS = (
+    "(function(){try{"
+    "var d=document,h=d.documentElement,b=d.body;"
+    "function transparent(el){"
+    "  if(!el||!window.getComputedStyle){return true;}"
+    "  var c=window.getComputedStyle(el).backgroundColor||'';"
+    "  return c==='' || c==='transparent' || c==='rgba(0, 0, 0, 0)';"
+    "}"
+    # 注意 CSS 细节：只要给 html 设了背景，body 背景就不再"传播"到整个画布，
+    # 于是 body 只覆盖自身内容高度、页面下方会露出 html 的颜色。
+    # 因此只有在 html 与 body **都**没有背景时才动手，且只设 html。
+    "if(!transparent(h)){return;}"
+    "if(!transparent(b)){return;}"
+    "h.style.backgroundColor='#FFFFFF';"
+    "}catch(e){}})();"
+)
 
 
 class WebView2Engine(BrowserEngine):
@@ -538,6 +570,22 @@ class WebView2Engine(BrowserEngine):
         self._controller = controller
         self._core = controller.CoreWebView2
         controller.IsVisible = True
+        # WebView2 的默认背景是**透明**的，而它底下没有东西可透，
+        # 于是空白页（about:blank、「使用空白页」启动、首帧之前的加载空窗）
+        # 在界面上表现为**一片纯黑**——用户看到的就是"打开浏览器主页黑屏"。
+        # 这里显式设成白色，黑色底改成白底，空白页也能正常阅读。
+        try:
+            # 必须先加载程序集：System.Drawing 默认不在 pythonnet 的引用里，
+            # 直接 import 会抛 ModuleNotFoundError 并被 except 吞掉，
+            # 于是"设了背景色却没效果"。
+            import clr
+
+            clr.AddReference("System.Drawing")
+            from System.Drawing import Color
+
+            controller.DefaultBackgroundColor = Color.White
+        except Exception as lite_exc:  # noqa: BLE001 - 设置失败不影响浏览
+            log.warning("设置 WebView2 背景色失败（空白页可能显示为黑色）：%s", lite_exc)
         self._apply_bounds()
         self._configure_settings()
 
@@ -592,6 +640,8 @@ class WebView2Engine(BrowserEngine):
         self._ready = True
         self.set_state(EngineState.READY)
         self.set_zoom_factor(self._zoom)
+        # 引擎就绪时也给当前文档补一次白底（空白页的黑色就是这么来的）
+        self.ensure_page_background()
         if self._pending_url:
             url, self._pending_url = self._pending_url, None
             self.load(url)
@@ -894,6 +944,19 @@ class WebView2Engine(BrowserEngine):
     def _on_dom_loaded(self, sender, args) -> None:
         self.load_progress.emit(80)
         self._inject_page_helpers()
+        # about:blank 这类文档不会执行 AddScriptToExecuteOnDocumentCreated 注入的
+        # 脚本，所以这里再主动补一次白底（幂等、失败无妨）。
+        self.ensure_page_background()
+
+    def ensure_page_background(self) -> None:
+        """确保空白文档有白色底（否则 WebView2 透出黑色合成面 = 用户看到"黑屏"）。"""
+        core = self._core
+        if core is None:
+            return
+        try:
+            self.run_js(_BLANK_BACKGROUND_JS)
+        except Exception as lite_exc:  # noqa: BLE001 - 仅为观感兜底
+            log.debug("注入页面底色失败：%s", lite_exc)
 
     # -- 广告屏蔽 / Ruffle ------------------------------------------------ #
     def _inject_page_helpers(self) -> None:
