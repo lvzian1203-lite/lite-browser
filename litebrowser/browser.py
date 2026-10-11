@@ -48,7 +48,7 @@ from .history import HistoryStore
 from .managers import DownloadManagerDialog, HistoryDialog
 from .widgets import XPWindow
 
-from .i18n import tr, trf
+from .i18n import is_english, tr, trf
 
 log = logging.getLogger(__name__)
 
@@ -1730,6 +1730,14 @@ class MainWindow(XPWindow):
         size = int(getattr(spec, "nav_icon_size", 22) or 22)
         show_text = bool(getattr(spec, "nav_show_text", True))
         group = str(getattr(spec, "nav_group", "plain") or "plain")
+
+        # 英文标签比中文长得多（主页 → Home page、收藏夹 → Favorites、无痕 → Incognito），
+        # 经典主题带文字时会把「历史 / 无痕 / 设置」挤出可视区，而且没有溢出提示。
+        # 实测同一窗口宽度下工具栏 sizeHint：中文 XP 800px、英文 XP 1030px（+29%），
+        # 英文下切纯图标后两者都是 386px 左右。
+        # 这里**只改显示风格**，绝不删除或隐藏任何 action。
+        if is_english():
+            show_text = False
 
         try:
             icons.clear_cache()
