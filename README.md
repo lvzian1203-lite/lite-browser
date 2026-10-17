@@ -17,7 +17,7 @@
 还内置了 **Ruffle**（开源 Flash 运行时，无广告），Flash 小游戏网站可以直接游玩；
 以及**手动标记屏蔽网页广告**与**自动拦截弹窗**。
 
-> 作者：**lvzian**　版本：**1.7.4**　许可证：**MIT**　界面语言：**中文（简体）/ English**
+> 作者：**lvzian**　版本：**1.7.5**　许可证：**MIT**　界面语言：**中文（简体）/ English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -49,6 +49,12 @@ Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
 | 哈基米（可爱猫猫风：樱花粉 + 猫爪） | 深色模式 |
 | --- | --- |
 | ![哈基米](docs/screenshot-theme-cat.png) | ![深色](docs/screenshot-theme-dark.png) |
+
+### 油猴脚本（用户脚本）
+
+| 脚本管理（含直达油猴官网的入口） | 安装前的确认框（默认不装） |
+| --- | --- |
+| ![油猴脚本管理](docs/screenshot-userscripts.png) | ![安装确认](docs/screenshot-userscript-install.png) |
 
 ### 中英双语界面
 
@@ -121,6 +127,7 @@ Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
 | **无痕浏览模式** | 设置 → 隐私与安全，或工具栏 / `Ctrl+Shift+N` 一键切换；开启后不写入历史记录，Cookie 与缓存仅存内存（WebView2 使用 InPrivate，QtWebEngine 使用内存 profile），状态栏显示红色“无痕浏览”标识 |
 | **数据加密** | 书签 / 历史记录 / 下载记录全部使用 **AES-256-GCM** 加密保存，主密钥由 Windows DPAPI 保护，也可设置口令（scrypt 派生）；附带 **明文导出工具**（菜单「工具 → 导出明文数据」或 `tools/decrypt_data.py`） |
 | **多套 UI 风格** | 无边框窗口 + 代码绘制的完整皮肤：**Windows XP (Luna) / 98 经典 / 7 (Aero) / 8.1 / 10 / HarmonyOS（鸿蒙） / 哈基米（猫猫，Win11 风格）** 七种风格，支持**深色 / 浅色**模式（选择会被记住），并可**自定义边框颜色**（同时作用于标题栏与窗口边框）；切换立即生效，无需重启。**每套主题的后退/前进/停止/刷新等导航按钮都按该系统重新排版与绘制图标**（XP/98 图标+文字、Win7 连体 Aero、Win8.1 扁平、Win10 细线、鸿蒙圆形、哈基米胶囊+猫爪） |
+| **油猴脚本（用户脚本）** | 按 Greasemonkey / Tampermonkey 元数据格式加载 `.user.js`：`@match/@include/@exclude/@run-at/@grant/@require` 全支持，内置 GM API 兼容层（GM_getValue/GM_setValue/GM_addStyle/GM_xmlhttpRequest 等），GM 数据与书签同一套加密存储；**安装前先问你**（默认按钮是取消），管理窗口 `Ctrl+Shift+U`，界面里直达油猴官网 <https://www.tampermonkey.net/>；程序不预装任何脚本 |
 | **中英双语界面** | 「设置 → 外观 → 界面语言」可在**中文（简体）/ English** 之间切换，菜单、工具栏、对话框、提示、内置错误页与帮助正文均提供英文；翻译表以中文原文为键，未翻译的条目会安全回退为中文；切换后重启程序整体生效 |
 | **内置无广告 Flash（Ruffle）** | 内置 GitHub 开源 **Ruffle 0.6.0**（Rust + WebAssembly 的 Flash 运行时）：无需插件、**完全没有广告**，并伪造 Flash 插件让老站点不再提示"请安装 Flash"；程序通过虚拟域名给网页供給 Ruffle，并把页面里的 .swf 地址改成由本程序**代取**（绕过站点不发跨域头导致的 CORS 失败）；4399 等 Flash 小游戏实测可玩，直接把 .swf 地址粘到地址栏也能用内置播放器打开 |
 | **广告与弹窗拦截** | **`Ctrl+Shift+A` 手动标记**：进入点选模式，红框实时高亮，点一下那个广告/浮层就记住规则，之后打开同一网站自动隐藏（动态插入的也会持续隐藏）；规则按网站保存于 `adblock.json`，可在「工具 → 广告屏蔽规则」查看/删除/清空；**自动拦截非用户点击弹出的窗口**，状态栏显示拦截数量 |
@@ -408,7 +415,7 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 ## 九、关于
 
 - 名称：**lite browser**
-- 版本：**1.7.4**
+- 版本：**1.7.5**
 - 作者：**lvzian**
 - 界面风格：Windows XP (Luna) / 98 / 7 / 8.1 / 10（可切换，支持深色模式与自定义边框色）
 - 版权：Copyright (C) 2026 lvzian
@@ -419,10 +426,57 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 
 ---
 
+### 系统兼容性
+
+| 系统 | 结论 |
+| --- | --- |
+| Windows 11 / 10（64 位） | ✅ 完整支持 |
+| Windows 8.1 / 8 / 7 SP1 | ❌ 当前构建无法运行（Python 3.12+ 与 Qt 6 的官方要求；需另行用 Qt 5.15 + Python 3.8 编译旧系统构建，WebView2 在 Win7 仅到 Edge 109） |
+| Windows Vista / XP SP3 | ❌ 不可行（Qt 5.7 起不支持 XP，WebView2 从未支持 XP） |
+
+为什么在 Win7/8.1 上连提示都看不到：本程序依赖 `python313.dll` 与 `Qt6*.dll`，
+它们在**加载阶段**就失败，程序代码没有机会执行。因此旧系统的提示放在两处不在该
+运行栈内的位置——**安装程序**（.NET，解包前检查并说明原因）与**便携版**附带的
+`检查系统版本.bat`（只用 cmd 内建命令，XP 起可跑）。
+完整说明与"旧系统构建怎么做"见 [docs/兼容性.md](docs/兼容性.md)。
+
+---
+
 ## 十、更新记录
 
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
+
+### 1.7.5
+
+**1. 新增油猴脚本（用户脚本）支持**
+
+* 兼容 Greasemonkey / Tampermonkey 元数据：`@match / @include / @exclude /
+  @run-at / @grant / @require`；内置 GM API 兼容层（GM_getValue / GM_setValue /
+  GM_addStyle / GM_xmlhttpRequest 等 13 个接口）；
+* GM 数据与书签同一套 **AES-256-GCM** 加密存储；`GM_xmlhttpRequest` 由宿主代发，绕过同源限制；
+* **安装前先问你**：访问 `.user.js` 时先下载解析并弹确认框（列出名称/版本/说明/
+  生效范围/申请权限），**默认按钮是「取消」**，取消则磁盘不留任何文件；
+* 「工具 → 油猴脚本管理」(`Ctrl+Shift+U`)；界面里直达
+  **油猴官网 <https://www.tampermonkey.net/>** 与 Greasy Fork，**程序不预装任何脚本**；
+* 实测（真实 WebView2 + 真实页面）：标题改写、DOM 插入、GM_addStyle、
+  GM_setValue 落库四条链路全部通过。
+
+**2. 补齐 Windows 7 / 8.1 / XP SP3 兼容性处理**
+
+* 查清底线：本程序是 Python 3.13 + Qt 6 打包，`python313.dll` / `Qt6*.dll`
+  在 Win7/8.1 上**加载阶段**就失败，程序内提示没有机会执行；
+* 因此把提示放到不依赖该运行栈的位置：**安装程序**用 `RtlGetVersion`
+  在解包前检查并说明原因（退出码 3）；**便携版**附带
+  `检查系统版本.bat`（只用 cmd 内建命令，XP 起可跑）；
+* 新增 `oscompat.py`（纯函数解析版本号与支持等级），`--env-report` 增加
+  「系统支持」一行；详见 [docs/兼容性.md](docs/兼容性.md)；
+* XP SP3 明确不可行（Qt 5.7 起不支持 XP、WebView2 从未支持 XP）；Win7/8.1 需另行用
+  Qt 5.15 + Python 3.8 编译旧系统构建（文档给出路线，非本版产物）。
+
+**3. 测试**：新增 `tests/test_userscripts.py`（29 用例）与
+`tests/test_oscompat.py`（16 用例），补 58 条英文译文；
+本地 270 个用例 / 249 个子测试通过，ruff 无告警。
 
 ### 1.7.4
 
@@ -924,7 +978,7 @@ Rendering is handled by two Chromium engines, chosen automatically:
 A built-in **Ruffle** runtime (the open-source Flash player, with no ads) lets Flash game sites run
 directly, and the browser also offers **manual marking of web ads** for blocking plus **automatic popup blocking**.
 
-> Author: **lvzian**　Version: **1.7.4**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
+> Author: **lvzian**　Version: **1.7.5**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -1013,6 +1067,7 @@ corners, Windows 10 uses thin Fluent lines, HarmonyOS uses a round hover backgro
 | **Incognito mode** | Settings → Privacy and security, the toolbar button or `Ctrl+Shift+N` toggles it; once on, nothing is written to history and cookies and cache live in memory only (InPrivate for WebView2, an in-memory profile for QtWebEngine), with a red "Incognito" badge in the status bar |
 | **Data encryption** | Bookmarks / history / download records are all stored encrypted with **AES-256-GCM**; the master key is protected by Windows DPAPI, or by a passphrase (scrypt-derived); a **plaintext export tool** is included (the menu "Tools → Export plaintext data" or `tools/decrypt_data.py`) |
 | **Multiple UI styles** | Frameless window plus complete skins drawn in code: **Windows XP (Luna) / 98 Classic / 7 (Aero) / 8.1 / 10 / HarmonyOS / Hakimi (the cat, Windows 11 style)** — seven styles, with **dark / light** modes (the choice is remembered) and a **custom border colour** (applied to both the title bar and the window border); switching takes effect immediately with no restart. **Every theme re-lays-out and redraws its back / forward / stop / refresh navigation buttons for that system** (XP/98 icon + text, Windows 7 joined Aero, Windows 8.1 flat, Windows 10 thin lines, HarmonyOS round, Hakimi pills + paws) |
+| **User scripts (Tampermonkey)** | Loads `.user.js` files using the Greasemonkey / Tampermonkey metadata format: `@match/@include/@exclude/@run-at/@grant/@require` all supported, with a built-in GM API layer (GM_getValue/GM_setValue/GM_addStyle/GM_xmlhttpRequest and more); GM data is stored with the same encryption as bookmarks; **you are asked before anything is installed** (the default button is Cancel), manager at `Ctrl+Shift+U`, with a direct link to <https://www.tampermonkey.net/>; nothing is preinstalled |
 | **Bilingual UI** | "Settings → Appearance → Interface language" switches between **Chinese (Simplified) / English**; menus, the toolbar, dialogs, hints, the built-in error page and the help text all have English versions; the translation table is keyed by the original Chinese strings and untranslated entries fall back safely to Chinese; restarting the program applies the change everywhere |
 | **Built-in ad-free Flash (Ruffle)** | Bundles the open-source **Ruffle 0.6.0** from GitHub (a Flash runtime written in Rust + WebAssembly): no plugin needed, **completely ad-free**, and it fakes a Flash plugin so old sites stop asking you to "install Flash"; the program serves Ruffle to pages through a virtual domain and rewrites the .swf addresses in the page so that they are **fetched on the page's behalf by this program** (getting around the CORS failures caused by sites that send no cross-origin headers); Flash games such as those on 4399 were tested and are playable, and pasting a .swf address into the address bar also opens it in the built-in player |
 | **Ad and popup blocking** | **`Ctrl+Shift+A` manual marking**: enter pick mode, the element under the pointer is highlighted with a red outline in real time, and one click on the ad or overlay records a rule so it is hidden automatically the next time you open that site (dynamically inserted elements stay hidden too); rules are stored per site in `adblock.json` and can be viewed / deleted / cleared in "Tools → Ad blocking rules"; **windows that pop up without a user click are blocked automatically**, and the status bar shows how many were blocked |
@@ -1313,7 +1368,7 @@ Delete the `%APPDATA%\LiteBrowser` folder and start the program again.
 ## 9. About
 
 - Name: **lite browser**
-- Version: **1.7.4**
+- Version: **1.7.5**
 - Author: **lvzian**
 - Interface styles: Windows XP (Luna) / 98 / 7 / 8.1 / 10 (switchable, with dark mode and a custom border colour)
 - Copyright: Copyright (C) 2026 lvzian
@@ -1324,10 +1379,67 @@ The same information is available inside the program under "Settings → About l
 
 ---
 
+### User scripts (Tampermonkey)
+
+| Script manager (with a link to the official site) | Install confirmation (nothing is installed unless you agree) |
+| --- | --- |
+| ![User scripts](docs/screenshot-userscripts.png) | ![Install confirmation](docs/screenshot-userscript-install.png) |
+
+### System compatibility
+
+| System | Result |
+| --- | --- |
+| Windows 11 / 10 (64-bit) | ✅ Fully supported |
+| Windows 8.1 / 8 / 7 SP1 | ❌ This build cannot start (Python 3.12+ and Qt 6 both require Windows 10; a legacy build on Qt 5.15 + Python 3.8 is required, and WebView2 on Windows 7 is capped at Edge 109) |
+| Windows Vista / XP SP3 | ❌ Not possible (Qt dropped XP after 5.6, and WebView2 never supported XP) |
+
+Why you do not even see a message on Windows 7/8.1: this build depends on
+`python313.dll` and `Qt6*.dll`, which fail at **load time**, before any of our code runs.
+The warning therefore lives where that stack is not needed: the **installer**
+(.NET, checks before extracting) and the portable package's
+`检查系统版本.bat` (built-in cmd commands only, works from XP onwards).
+Full notes and the legacy-build recipe: [docs/兼容性.md](docs/兼容性.md).
+
+---
+
 ## 10. Changelog
 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
+
+### 1.7.5
+
+**1. User script (Tampermonkey) support**
+
+* Greasemonkey / Tampermonkey metadata: `@match / @include / @exclude / @run-at /
+  @grant / @require`, plus a built-in GM API layer (GM_getValue / GM_setValue /
+  GM_addStyle / GM_xmlhttpRequest and 13 functions in total);
+* GM data is stored with the same **AES-256-GCM** encryption as bookmarks;
+  `GM_xmlhttpRequest` is proxied by the host, so scripts can make cross-origin requests;
+* **You are asked before anything is installed**: opening a `.user.js` downloads and parses it,
+  then shows a confirmation with name / version / description / scope / permissions;
+  **the default button is Cancel**, and cancelling leaves nothing on disk;
+* Tools → User scripts (`Ctrl+Shift+U`); the window links to the
+  **official Tampermonkey site <https://www.tampermonkey.net/>** and Greasy Fork,
+  and **nothing is preinstalled**;
+* Verified end-to-end in a real WebView2 page: title rewrite, DOM insertion,
+  GM_addStyle and GM_setValue persistence all work.
+
+**2. Windows 7 / 8.1 / XP SP3 compatibility**
+
+* The hard limit: this build is Python 3.13 + Qt 6, and `python313.dll` / `Qt6*.dll`
+  fail at **load time** on Windows 7/8.1, so an in-app message can never run there;
+* The warning therefore lives where that stack is not required: the **installer**
+  checks with `RtlGetVersion` before extracting (exit code 3), and the portable package
+  ships `检查系统版本.bat` (cmd built-ins only, works from XP onwards);
+* New `oscompat.py` (pure functions for version parsing and support level); `--env-report`
+  now prints a "System support" line; details in [docs/兼容性.md](docs/兼容性.md);
+* XP SP3 is explicitly not possible (Qt dropped XP after 5.6, WebView2 never supported it);
+  Windows 7/8.1 need a separate legacy build on Qt 5.15 + Python 3.8
+  (the recipe is documented; it is not part of this release).
+
+**3. Tests**: new `tests/test_userscripts.py` (29 cases) and `tests/test_oscompat.py`
+(16 cases); 58 new English translations; 270 tests / 249 subtests pass locally, ruff clean.
 
 ### 1.7.4
 

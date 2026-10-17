@@ -9,6 +9,7 @@ lite browser 从 **v1.1.0086** 到 **v1.6.95** 的完整更新记录（按版本
 
 | 版本 | 日期 | 一句话概括 |
 | --- | --- | --- |
+| [1.7.5](#175) | 2026-10-11 | 新增油猴脚本（userscript）支持（用户决定是否安装、导向 tampermonkey.net）；补齐 Win7/8.1/XP 兼容性处理与说明 |
 | [1.7.4](#174) | 2026-10-11 | 修复英文界面工具栏按钮被挤出可视区、空白页黑屏、创建桌面快捷方式.bat 无法运行；测试跨平台修复 |
 | [1.7.3](#173) | 2026-10-11 | 修复首页在部分入口无法加载、哈基米主题重绘为可爱风、「关于」的界面风格随当前主题变化 |
 | [1.7.2](#172) | 2026-10-11 | 各系统风格导航按钮与图标重构并删除 win11 主题、新增中英双语界面、修复 4 个国际化缺陷、README 中英双语并重截全部截图 |
@@ -25,6 +26,87 @@ lite browser 从 **v1.1.0086** 到 **v1.6.95** 的完整更新记录（按版本
 > 日期为对应版本的构建 / 发布时间。
 
 ---
+
+## 1.7.5
+
+发布日期：2026-10-11
+
+### 一、油猴脚本（userscript）支持
+
+功能来自 1.0.test 试验版的完整实现（`userscripts.py`，730 行），本版移植进正式线：
+
+* **元数据解析**：`==UserScript==` 块，支持
+  `@name / @namespace / @version / @description / @match / @include /
+   @exclude / @run-at / @grant / @require`；
+* **URL 匹配**：Chrome 匹配模式（scheme / host 通配 / path）、`<all_urls>`、
+  `/正则/` 写法、glob 兜底；
+* **GM API 兼容层**：`GM_info / unsafeWindow / GM_getValue / GM_setValue /
+  GM_deleteValue / GM_listValues / GM_addStyle / GM_log / GM_setClipboard /
+  GM_notification / GM_openInTab / GM_registerMenuCommand / GM_xmlhttpRequest`；
+* **GM 数据**存进与书签/历史同一套 **AES-256-GCM** 加密库（`data/userscripts.dat`），
+  不是明文；`GM_xmlhttpRequest` 由宿主代发，绕过同源限制；
+* `@require` 依赖安装时下载缓存、注入时内联；`@run-at` 三种时机都支持。
+
+**由用户决定是否安装**：访问 `.user.js` 时（地址栏、程序内打开、页面里点击）
+不直接导航，而是先下载解析并弹确认框，列出名称 / 版本 / 命名空间 / 说明 /
+生效范围 / 运行时机 / 申请权限 / 依赖脚本，并提示脚本能读写网页、能代发跨域请求；
+**默认按钮是「取消」**；用户取消则磁盘上不留任何文件（安装拆成
+`parse_text`/`parse_url` 解析 + `commit()` 落盘两阶段）。
+
+**界面**：「工具 → 油猴脚本管理」(Ctrl+Shift+U)：脚本列表、从文件安装、
+从网址安装、启用停用、删除、打开脚本目录；
+「工具 → 获取油猴脚本（官网）」与管理窗口里的按钮直达
+**https://www.tampermonkey.net/** 与 Greasy Fork。**程序不预装任何脚本**。
+
+**运行可行性实测**（真实 WebView2 + 真实页面）：
+
+    页面侧探测: {"title":"油猴脚本已生效","marker":"userscript ok",
+                "color":"rgb(1, 2, 3)","ran":true}
+    GM_setValue 落库: {'e2e': 'from-page'}
+
+即注入执行、改 DOM、挂样式、GM 数据持久化四条链路都通。
+
+### 二、Windows 7 / 8.1 / XP SP3 兼容性
+
+先查清底线：本程序是 **Python 3.13 + Qt 6.8.3** 打包，
+依赖 `python313.dll` 与 `Qt6*.dll`；CPython 3.12 起要求 Windows 10+，
+Qt 6 官方最低也是 Windows 10。**这两个 DLL 在 Win7/8.1 上加载阶段就失败**，
+所以"程序内弹友好提示"这条路走不通——代码没有机会执行。
+
+因此把提示放到不依赖该运行栈的位置：
+
+* **安装程序**：`installer.cs` 的 `Main` 第一行检查系统，
+  用 `RtlGetVersion`（`ntdll.dll`）取真实内核版本
+  （`Environment.OSVersion` 会把 Win8.1/10 误报成 6.2），
+  不满足则弹窗说明原因并以退出码 3 结束，**在解包之前**拦下；
+* **便携版**：新增 `检查系统版本.bat`，只用 cmd 内建命令与 `findstr`
+  （XP 起可跑），本机实测输出
+  `[通过] Windows 10 / 11 64 位 —— 可以在当前系统上正常运行 lite browser。`；
+  打包时与 `docs/兼容性.md` 一起放进便携版 zip；
+* **程序内**：新增 `litebrowser/oscompat.py`（纯函数解析版本号与支持等级），
+  `--env-report` 增加一行，实测
+  `系统支持：Windows 11（内核 10.0.26300）→ 完整支持`；
+  系统不满足时启动前先提示（该分支在能跑起来的环境下才触发）。
+
+**文档** `docs/兼容性.md` 给出矩阵与可执行路线：
+
+| 系统 | 结论 |
+| --- | --- |
+| Windows 11 / 10（64 位） | ✅ 完整支持 |
+| Windows 8.1 / 8 / 7 SP1 | ❌ 当前构建无法运行（需另行用 Qt 5.15 + Python 3.8 编译旧系统构建，WebView2 在 Win7 仅到 Edge 109） |
+| Windows Vista / XP SP3 | ❌ 不可行（Qt 5.7 起不支持 XP，WebView2 从未支持 XP） |
+
+### 三、测试与验收
+
+* 新增 `tests/test_userscripts.py`（29 用例）：匹配规则、元数据解析、
+  存储层（含"GM 数据不得以明文落盘"与两阶段安装"解析不写盘"）、
+  GM 消息处理、油猴官网链接与"安装必须经用户确认"的静态检查；
+* 新增 `tests/test_oscompat.py`（16 用例 / 13 子测试）：版本号解析
+  （含 Win11 的 build 区分与垃圾输入）、支持等级、提示文案关键事实、
+  以及三条接线静态检查（安装程序须在解包前检查且用 `RtlGetVersion`、
+  便携版脚本须为 CRLF 且不依赖 PowerShell、诊断报告须含系统行）；
+* 补 58 条英文译文，i18n 覆盖率测试保持全绿；
+* 本地：`pytest` **270 passed, 249 subtests passed**；`ruff` 无告警。
 
 ## 1.7.4
 
