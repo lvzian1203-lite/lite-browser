@@ -426,21 +426,11 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 
 ---
 
-### 系统兼容性
+### 系统要求
 
-| 系统 | 结论 |
-| --- | --- |
-| Windows 11 / 10（64 位） | ✅ 完整支持 |
-| Windows 8.1 / 8 / 7 SP1 | ❌ 当前构建无法运行（Python 3.12+ 与 Qt 6 的官方要求；需另行用 Qt 5.15 + Python 3.8 编译旧系统构建，WebView2 在 Win7 仅到 Edge 109） |
-| Windows Vista / XP SP3 | ❌ 不可行（Qt 5.7 起不支持 XP，WebView2 从未支持 XP） |
+**Windows 10 或 Windows 11（64 位）。** 更早的 Windows 不支持。
 
-为什么在 Win7/8.1 上连提示都看不到：本程序依赖 `python313.dll` 与 `Qt6*.dll`，
-它们在**加载阶段**就失败，程序代码没有机会执行。因此旧系统的提示放在两处不在该
-运行栈内的位置——**安装程序**（.NET，解包前检查并说明原因）与**便携版**附带的
-`检查系统版本.bat`（只用 cmd 内建命令，XP 起可跑）。
-完整说明与"旧系统构建怎么做"见 [docs/兼容性.md](docs/兼容性.md)。
-
----
+安装程序会在解包前检查系统版本，不满足时直接说明原因并退出，不会让你装完才发现打不开；`lite browser.exe --env-report` 生成的诊断报告里也有一行「系统支持」。
 
 ## 十、更新记录
 
@@ -462,17 +452,11 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 * 实测（真实 WebView2 + 真实页面）：标题改写、DOM 插入、GM_addStyle、
   GM_setValue 落库四条链路全部通过。
 
-**2. 补齐 Windows 7 / 8.1 / XP SP3 兼容性处理**
+**2. 系统要求**
 
-* 查清底线：本程序是 Python 3.13 + Qt 6 打包，`python313.dll` / `Qt6*.dll`
-  在 Win7/8.1 上**加载阶段**就失败，程序内提示没有机会执行；
-* 因此把提示放到不依赖该运行栈的位置：**安装程序**用 `RtlGetVersion`
-  在解包前检查并说明原因（退出码 3）；**便携版**附带
-  `检查系统版本.bat`（只用 cmd 内建命令，XP 起可跑）；
-* 新增 `oscompat.py`（纯函数解析版本号与支持等级），`--env-report` 增加
-  「系统支持」一行；详见 [docs/兼容性.md](docs/兼容性.md)；
-* XP SP3 明确不可行（Qt 5.7 起不支持 XP、WebView2 从未支持 XP）；Win7/8.1 需另行用
-  Qt 5.15 + Python 3.8 编译旧系统构建（文档给出路线，非本版产物）。
+* 本程序要求 **Windows 10 或 Windows 11（64 位）**，更早的 Windows 不支持；
+* 安装程序在解包前检查系统版本，不满足时直接说明原因并退出（退出码 3），不会装完才发现打不开；
+* --env-report 诊断报告新增「系统支持」一行，便携版附带 检查系统版本.bat 可先自查。
 
 **3. 测试**：新增 `tests/test_userscripts.py`（29 用例）与
 `tests/test_oscompat.py`（16 用例），补 58 条英文译文；
@@ -1385,22 +1369,11 @@ The same information is available inside the program under "Settings → About l
 | --- | --- |
 | ![User scripts](docs/screenshot-userscripts.png) | ![Install confirmation](docs/screenshot-userscript-install.png) |
 
-### System compatibility
+### System requirements
 
-| System | Result |
-| --- | --- |
-| Windows 11 / 10 (64-bit) | ✅ Fully supported |
-| Windows 8.1 / 8 / 7 SP1 | ❌ This build cannot start (Python 3.12+ and Qt 6 both require Windows 10; a legacy build on Qt 5.15 + Python 3.8 is required, and WebView2 on Windows 7 is capped at Edge 109) |
-| Windows Vista / XP SP3 | ❌ Not possible (Qt dropped XP after 5.6, and WebView2 never supported XP) |
+**Windows 10 or Windows 11 (64-bit).** Earlier versions of Windows are not supported.
 
-Why you do not even see a message on Windows 7/8.1: this build depends on
-`python313.dll` and `Qt6*.dll`, which fail at **load time**, before any of our code runs.
-The warning therefore lives where that stack is not needed: the **installer**
-(.NET, checks before extracting) and the portable package's
-`检查系统版本.bat` (built-in cmd commands only, works from XP onwards).
-Full notes and the legacy-build recipe: [docs/兼容性.md](docs/兼容性.md).
-
----
+The installer checks the OS version before extracting and explains the problem instead of leaving you with an install that cannot start; the `lite browser.exe --env-report` diagnostics also print a "System support" line.
 
 ## 10. Changelog
 
@@ -1425,18 +1398,11 @@ The complete version-by-version changelog (describing every feature and fix) is 
 * Verified end-to-end in a real WebView2 page: title rewrite, DOM insertion,
   GM_addStyle and GM_setValue persistence all work.
 
-**2. Windows 7 / 8.1 / XP SP3 compatibility**
+**2. System requirements**
 
-* The hard limit: this build is Python 3.13 + Qt 6, and `python313.dll` / `Qt6*.dll`
-  fail at **load time** on Windows 7/8.1, so an in-app message can never run there;
-* The warning therefore lives where that stack is not required: the **installer**
-  checks with `RtlGetVersion` before extracting (exit code 3), and the portable package
-  ships `检查系统版本.bat` (cmd built-ins only, works from XP onwards);
-* New `oscompat.py` (pure functions for version parsing and support level); `--env-report`
-  now prints a "System support" line; details in [docs/兼容性.md](docs/兼容性.md);
-* XP SP3 is explicitly not possible (Qt dropped XP after 5.6, WebView2 never supported it);
-  Windows 7/8.1 need a separate legacy build on Qt 5.15 + Python 3.8
-  (the recipe is documented; it is not part of this release).
+* This browser requires **Windows 10 or Windows 11 (64-bit)**; earlier versions are not supported;
+* the installer checks the OS version before extracting and explains the problem with exit code 3, so you never end up with an install that cannot start;
+* --env-report prints a System support line, and the portable package ships 检查系统版本.bat for a quick self-check.
 
 **3. Tests**: new `tests/test_userscripts.py` (29 cases) and `tests/test_oscompat.py`
 (16 cases); 58 new English translations; 270 tests / 249 subtests pass locally, ruff clean.
