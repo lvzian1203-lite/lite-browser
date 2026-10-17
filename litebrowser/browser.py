@@ -49,6 +49,7 @@ from .managers import DownloadManagerDialog, HistoryDialog
 from .widgets import XPWindow
 
 from .i18n import is_english, tr, trf
+from .userscripts import TAMPERMONKEY_URL, handle_gm_message
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ class MainWindow(XPWindow):
         security=None,
         performance=None,
         adblock=None,
+        userscripts=None,
     ) -> None:
         super().__init__(title=APP_NAME, icon=icons.app_icon())
         self.config = config
@@ -79,6 +81,8 @@ class MainWindow(XPWindow):
         self.downloads = downloads
         self.security = security
         self.performance = performance
+        #: 油猴脚本存储（None = 未启用该功能）
+        self.userscripts = userscripts
         if adblock is None:
             from .adblock import AdRuleStore
 
@@ -477,6 +481,16 @@ class MainWindow(XPWindow):
         self.act_toggle_incognito.setShortcut(QKeySequence("Ctrl+Shift+N"))
         self.act_toggle_incognito.toggled.connect(self._on_incognito_toggled)
         self.act_export_plain = QAction(tr("导出明文数据(E)..."), self)
+        self.act_userscripts = QAction(
+            icons.icon("settings", 22), tr("油猴脚本管理(U)..."), self
+        )
+        self.act_userscripts.setShortcut("Ctrl+Shift+U")
+        self.act_userscripts.setStatusTip(tr("管理用户脚本（油猴脚本），安装前会先征求你的同意"))
+        self.act_userscripts.triggered.connect(self.open_userscripts)
+        self.act_userscript_home = QAction(
+            icons.icon("globe", 22), tr("获取油猴脚本（官网）"), self
+        )
+        self.act_userscript_home.triggered.connect(self.open_userscript_home)
         self.act_export_plain.triggered.connect(self.export_plain_dialog)
         self.act_desktop_shortcut = QAction(icons.icon("app", 16), tr("创建桌面快捷方式(S)"), self)
         self.act_desktop_shortcut.triggered.connect(lambda: self.create_shortcut("desktop"))
@@ -508,6 +522,9 @@ class MainWindow(XPWindow):
         tools_menu.addAction(self.act_toggle_incognito)
         tools_menu.addSeparator()
         tools_menu.addAction(self.act_export_plain)
+        tools_menu.addSeparator()
+        tools_menu.addAction(self.act_userscripts)
+        tools_menu.addAction(self.act_userscript_home)
         tools_menu.addSeparator()
         tools_menu.addAction(self.act_desktop_shortcut)
         tools_menu.addAction(self.act_startmenu_shortcut)
@@ -591,6 +608,22 @@ class MainWindow(XPWindow):
         engine.accelerator_handler = self._handle_accelerator
         engine.security_manager = self.security
         engine.config = self.config
+        # 油猴脚本：注入引导脚本 + 接收页面发来的 GM 请求
+        if self.userscripts is not None:
+            store = self.userscripts
+
+            def bootstrap() -> str:
+                if not bool(self.config.get("userscripts_enabled", True)):
+                    return ""
+                return store.build_bootstrap() if store.count() else ""
+
+            engine.userscript_bootstrap = bootstrap
+            engine.userscript_message_handler = lambda payload: handle_gm_message(
+                payload,
+                store,
+                post_to_page=lambda js, e=engine: e.run_js(js),
+                open_tab=lambda url: self.new_tab(url),
+            )
 
         engine.url_changed.connect(lambda url, e=engine: self._on_url_changed(e, url))
         engine.title_changed.connect(lambda title, e=engine: self._on_title_changed(e, title))
@@ -1273,6 +1306,9 @@ class MainWindow(XPWindow):
         if engine is None:
             self.new_tab(url)
             return
+        # 打开 .user.js 时不直接导航，而是先问用户是否安装（由用户决定）
+        if self.offer_userscript_install(url):
+            return
         # 直接打开 .swf：用内置的 Ruffle 播放页，而不是让浏览器去下载它
         target = self._swf_redirect(url, engine)
         engine.load(target or url)
@@ -1295,6 +1331,71 @@ class MainWindow(XPWindow):
         # 地址栏保留原始的 .swf 地址，不暴露内部播放页路径
         engine.address_override = url
         return page
+
+    # ------------------------------------------------------------------ #
+    # 油猴脚本（用户脚本）
+    # ------------------------------------------------------------------ #
+    def open_userscripts(self) -> None:
+        """打开油猴脚本管理窗口。"""
+        if self.userscripts is None:
+            QMessageBox.information(
+                self, APP_NAME, tr("当前启动方式没有启用油猴脚本支持。")
+            )
+            return
+        from .plugindialogs import UserScriptDialog
+
+        dialog = UserScriptDialog(
+            self.userscripts,
+            self,
+            open_url=self.new_tab,
+            on_changed=self._refresh_userscripts,
+        )
+        dialog.exec()
+
+    def open_userscript_home(self) -> None:
+        """打开油猴（Tampermonkey）官网，由用户自己挑选要装的脚本。"""
+        self.new_tab(TAMPERMONKEY_URL)
+
+    def _refresh_userscripts(self) -> None:
+        """脚本有增删改后，把最新引导脚本推给所有已打开的标签页。"""
+        for index in range(self.tabs.count()):
+            engine = self.tabs.widget(index)
+            refresh = getattr(engine, "refresh_userscripts", None)
+            if callable(refresh):
+                try:
+                    refresh()
+                except Exception as lite_exc:  # noqa: BLE001 - 单页失败不影响其它页
+                    log.debug("刷新用户脚本失败：%s", lite_exc)
+
+    def offer_userscript_install(self, url: str) -> bool:
+        """遇到 .user.js 链接时询问是否安装；返回是否已处理（调用方据此决定是否导航）。"""
+        if self.userscripts is None or not url.lower().split("?")[0].endswith(".user.js"):
+            return False
+        # 只提示一次同一个地址，避免反复弹窗
+        if getattr(self, "_last_userscript_url", "") == url:
+            return False
+        self._last_userscript_url = url
+        engine = self.current_engine()
+        try:
+            script = self.userscripts.parse_url(url)
+        except Exception as exc:  # noqa: BLE001 - 下载/解析失败如实告诉用户
+            QMessageBox.warning(self, tr("无法读取用户脚本"), f"{url}\n\n{exc}")
+            return True
+        from .plugindialogs import UserScriptConfirmDialog
+
+        dialog = UserScriptConfirmDialog(script, self)
+        if dialog.exec() != 1:
+            # 用户选择不安装：丢掉下载到的内容，不做任何改动
+            self.userscripts.discard(script)
+            if engine is not None:
+                self.lbl_status.setText(tr("已取消安装用户脚本"))
+            return True
+        self.userscripts.commit(script)
+        self._refresh_userscripts()
+        QMessageBox.information(
+            self, tr("已安装"), trf("已安装并启用：{0}", script.display_name)
+        )
+        return True
 
     def go_home(self) -> None:
         self.navigate(self.home_url())
@@ -1373,6 +1474,14 @@ class MainWindow(XPWindow):
     def _on_url_changed(self, engine: BrowserEngine, url: str) -> None:
         if engine is not self.current_engine():
             return
+        # 页面里点了 .user.js 链接：先停下，再问用户是否安装
+        if url and url.lower().split("?")[0].endswith(".user.js"):
+            if self.offer_userscript_install(url):
+                try:
+                    engine.stop()
+                except Exception as lite_exc:  # noqa: BLE001 - 停止失败也继续提示
+                    log.debug("停止导航失败：%s", lite_exc)
+                return
         override = str(getattr(engine, "address_override", "") or "")
         if override and url.lower().startswith("file:"):
             # 内置页面（错误页 / 警告页 / .swf 播放页 / 自检页）：

@@ -55,6 +55,112 @@ EXTRA: dict[str, str] = {
     '渲染引擎：{0}\n内核版本：{1}\n视频解码：{2}\n界面风格：{3}\n{4}':
         'Rendering engine: {0}\nEngine version: {1}\nVideo decoding: {2}\nUI style: {3}\n{4}',
 
+    # ---- 油猴脚本（v1.7.5）----
+    '油猴脚本（用户脚本）':
+        'User scripts (Tampermonkey)',
+    '安装用户脚本？':
+        'Install this user script?',
+    '来自 {0} 的脚本希望安装到本浏览器：':
+        'A script named {0} wants to be installed into this browser:',
+    '命名空间：':
+        'Namespace: ',
+    '说明：':
+        'Description: ',
+    '生效范围：':
+        'Applies to: ',
+    '运行时机：':
+        'Run at: ',
+    '申请权限：':
+        'Requests permissions: ',
+    '依赖脚本：':
+        'Dependencies: ',
+    '未注明':
+        'not specified',
+    '无（仅操作页面）':
+        'none (page only)',
+    '无':
+        'none',
+    '提示：用户脚本可以读取和修改你打开的网页内容，也能代表你发起跨域请求。\n请只安装你信任来源的脚本；不确定的话可以先取消。':
+        'Note: a user script can read and modify the pages you open, and can make cross-origin requests on your behalf.\nOnly install scripts you trust; if unsure, click Cancel.',
+    '安装此脚本(I)':
+        'Install this script(I)',
+    '用户脚本（userscript，俗称油猴脚本）是一小段 JS，可以在指定网站上自动做点什么，\n例如去掉广告位、给页面加装功能。本程序兼容 Greasemonkey / Tampermonkey 的元数据格式。\n程序不预装任何脚本，安不安装完全由你决定。':
+        'A user script (userscript) is a small piece of JavaScript that runs on the sites you choose — for example to remove ad slots or add features to a page.\nThis browser reads the Greasemonkey / Tampermonkey metadata format.\nNothing is preinstalled: whether to install anything is entirely up to you.',
+    '版本':
+        'Version',
+    '生效范围':
+        'Applies to',
+    '已启用':
+        'Enabled',
+    '已停用':
+        'Disabled',
+    '出错':
+        'Error',
+    '从文件安装(I)...':
+        'Install from file(I)...',
+    '从网址安装(U)...':
+        'Install from URL(U)...',
+    '从网址安装':
+        'Install from URL',
+    '启用/停用(A)':
+        'Enable / disable(A)',
+    '删除(D)':
+        'Delete(D)',
+    '删除脚本':
+        'Delete script',
+    '打开脚本目录(O)':
+        'Open script folder(O)',
+    '获取脚本：打开油猴官网':
+        'Get scripts: open the Tampermonkey site',
+    '浏览 Greasy Fork':
+        'Browse Greasy Fork',
+    '已安装 {0} 个脚本；双击可启用/停用。':
+        '{0} script(s) installed; double-click one to enable or disable it.',
+    '还没有安装任何脚本。可以点「获取脚本：打开油猴官网」去找，或用「从文件安装」导入本地的 .user.js。':
+        'No scripts installed yet. Click "Get scripts: open the Tampermonkey site" to find some, or use "Install from file" to import a local .user.js.',
+    '{0}\n版本：{1}\n命名空间：{2}\n说明：{3}\n生效范围：{4}':
+        '{0}\nVersion: {1}\nNamespace: {2}\nDescription: {3}\nApplies to: {4}',
+    '选择用户脚本':
+        'Choose a user script',
+    '用户脚本 (*.user.js);;JavaScript (*.js);;所有文件 (*)':
+        'User scripts (*.user.js);;JavaScript (*.js);;All files (*)',
+    '安装失败':
+        'Installation failed',
+    '已安装':
+        'Installed',
+    '已安装并启用：{0}':
+        'Installed and enabled: {0}',
+    '粘贴 .user.js 的地址（例如 Greasy Fork 上的安装链接）：':
+        'Paste the URL of a .user.js file (for example an install link from Greasy Fork):',
+    '确定要删除「{0}」及其保存的数据吗？':
+        'Delete "{0}" and the data it saved?',
+    '油猴脚本管理(U)...':
+        'User scripts(U)...',
+    '管理用户脚本（油猴脚本），安装前会先征求你的同意':
+        'Manage user scripts; you are asked before anything is installed',
+    '获取油猴脚本（官网）':
+        'Get user scripts (official site)',
+    '当前启动方式没有启用油猴脚本支持。':
+        'User scripts are not enabled in the current launch mode.',
+    '无法读取用户脚本':
+        'Cannot read the user script',
+    '已取消安装用户脚本':
+        'User script installation cancelled',
+    '已在桌面创建快捷方式：\n':
+        'Desktop shortcut created:\n',
+    '已在开始菜单创建快捷方式：\n':
+        'Start menu shortcut created:\n',
+    '\n当前内核：{0}':
+        '\nCurrent engine: {0}',
+    '传输加密：TLS 加密，证书校验由内核完成（仅代表传输层安全）\n':
+        'Transport: TLS, certificate checks are done by the engine (transport security only)\n',
+    '传输加密：无（内容可能在传输过程中被窃取或篡改）\n':
+        'Transport: none (content can be read or altered in transit)\n',
+    '没有找到 ==UserScript== 元数据块，不是有效的用户脚本':
+        'No ==UserScript== metadata block found — this is not a valid user script',
+    '（未指定 @match/@include，不会运行）':
+        '(no @match/@include given, so it never runs)',
+
     # ---- 其它固定文案 ----
     "中文（简体）": "Chinese (Simplified)",
     "界面语言已切换为 {0}。\n菜单与对话框将在重新启动程序后全部生效。":

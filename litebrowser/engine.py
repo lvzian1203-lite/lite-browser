@@ -234,6 +234,10 @@ class BrowserEngine(QWidget):
     def stop(self) -> None:
         pass
 
+    def refresh_userscripts(self) -> None:
+        """把最新的用户脚本注入当前页面（不支持的引擎实现为空操作）。"""
+        return None
+
     # -- 缩放 ------------------------------------------------------------- #
     def zoom_factor(self) -> float:
         return 1.0

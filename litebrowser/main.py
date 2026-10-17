@@ -288,6 +288,10 @@ def main(argv: list[str] | None = None) -> int:
     performance = PerformanceManager(config)
 
     splash.set_message(tr("正在准备界面…"))
+    # 油猴脚本存储（脚本文件在 userscripts/，GM 数据加密保存）
+    from .userscripts import UserScriptStore
+
+    userscripts = UserScriptStore(store_vault, config, data_dir())
     window = MainWindow(
         config,
         bookmarks,
@@ -298,6 +302,7 @@ def main(argv: list[str] | None = None) -> int:
         downloads=downloads,
         security=security,
         performance=performance,
+        userscripts=userscripts,
     )
     downloads.folder_asker = window._ask_folder
 

@@ -632,7 +632,19 @@ class WebView2Engine(BrowserEngine):
         self._register_ruffle_handler()
 
         try:
-            core.AddScriptToExecuteOnDocumentCreatedAsync(_INJECT_JS)
+            # 注入内容：基础脚本 + 用户脚本（油猴）引导脚本。
+            # 引导脚本内部按 URL 匹配决定跑哪些脚本，因此全局注入一次即可。
+            script = _INJECT_JS
+            bootstrap = getattr(self, "userscript_bootstrap", None)
+            if callable(bootstrap):
+                try:
+                    extra = bootstrap()
+                except Exception as lite_exc:  # noqa: BLE001 - 引导脚本失败不影响浏览
+                    log.warning("生成用户脚本引导脚本失败：%s", lite_exc)
+                    extra = ""
+                if extra:
+                    script = script + "\n" + extra
+            core.AddScriptToExecuteOnDocumentCreatedAsync(script)
         except Exception as lite_exc:
             log.debug("忽略异常：%s", lite_exc)
             pass
@@ -802,6 +814,28 @@ class WebView2Engine(BrowserEngine):
                 pass
 
     # -- 脚本 ------------------------------------------------------------- #
+    def refresh_userscripts(self) -> None:
+        """把最新的用户脚本引导脚本重新注入当前页面。
+
+        安装 / 启停 / 删除脚本后调用，避免必须刷新页面或重开标签页才生效。
+        引导脚本自身有 __liteBrowserScriptsInstalled 守卫，先把它复位。
+        """
+        bootstrap = getattr(self, "userscript_bootstrap", None)
+        if not callable(bootstrap) or self._core is None:
+            return
+        try:
+            script = bootstrap()
+        except Exception as lite_exc:  # noqa: BLE001 - 生成失败按无脚本处理
+            log.warning("生成用户脚本引导脚本失败：%s", lite_exc)
+            return
+        if not script:
+            return
+        try:
+            self.run_js("window.__liteBrowserScriptsInstalled = false;")
+            self.run_js(script)
+        except Exception as lite_exc:  # noqa: BLE001 - 注入失败不影响浏览
+            log.debug("刷新用户脚本失败：%s", lite_exc)
+
     def run_js(self, code: str, callback=None) -> None:
         if self._core is None:
             return
@@ -1263,6 +1297,15 @@ class WebView2Engine(BrowserEngine):
         except Exception:
             return
         if not isinstance(data, dict):
+            return
+        # 用户脚本（油猴）发来的 GM 请求：交给宿主处理
+        if data.get("__lite_gm"):
+            handler = getattr(self, "userscript_message_handler", None)
+            if callable(handler):
+                try:
+                    handler(data)
+                except Exception as lite_exc:  # noqa: BLE001 - GM 出错不应打断浏览
+                    log.warning("处理油猴消息失败：%s", lite_exc)
             return
         kind = data.get("__lite")
         if kind == "hover":
