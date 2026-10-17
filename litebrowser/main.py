@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QStyleFactory
 
-from . import icons, logging_setup, theme
+from . import icons, logging_setup, oscompat, theme
 from .config import APP_NAME, APP_VERSION, AUTHOR, ORG_NAME, Config, data_dir
 from .console import configure_output
 from .crypto import CRYPTO_AVAILABLE, DataVault
@@ -146,6 +146,7 @@ def _run_env_report() -> int:
     engine_id = resolve_engine(str(config.get("engine") or "auto"))
     checks = diagnose(engine_id)
     text = report_text(checks) + trf('\n当前内核：{0}\n', engine_id)
+    text += tr('\n系统支持：') + oscompat.describe() + '\n'
 
     target = data_dir() / "env-report.txt"
     try:
@@ -198,6 +199,25 @@ def main(argv: list[str] | None = None) -> int:
     config = Config()
     # 语言必须在创建任何界面文字之前定好
     apply_language_from_config(config)
+    # 旧系统提示：当前构建要求 Windows 10+。
+    # 这段只在"能跑起来但系统偏旧"的情况下才会触发（例如将来基于 Qt5 的旧系统构建）；
+    # 在 Win7/8.1 上本程序根本加载不了，提示由安装程序与便携版检查脚本负责。
+    try:
+        warning = oscompat.startup_warning()
+    except Exception:
+        warning = None
+    if warning:
+        from PySide6.QtWidgets import QMessageBox
+
+        box = QMessageBox()
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle(tr("系统兼容性提示"))
+        box.setText(warning)
+        box.addButton(tr("仍然继续"), QMessageBox.AcceptRole)
+        box.addButton(tr("退出"), QMessageBox.RejectRole)
+        if box.exec() == 1:
+            return 0
+
     # 语言定好之后再导入界面模块：它们的模块级 tr() 依赖当前语言
     from .bookmarks import BookmarkStore
     from .browser import MainWindow

@@ -13,6 +13,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -705,9 +706,101 @@ namespace LiteBrowserSetup
 
     static class Program
     {
+
+        /// <summary>
+        /// 检查系统是否满足本程序的运行要求。
+        ///
+        /// 程序用 Python 3.13 + Qt 6 打包，两者都要求 Windows 10 及以上；
+        /// 在 Win7/8.1 上装完也起不来（python313.dll / Qt6*.dll 加载失败），
+        /// 所以这里先讲清楚再退出，避免用户装完对着一个没反应的图标发呆。
+        ///
+        /// 用 RtlGetVersion 而不是 Environment.OSVersion：后者在没有 manifest 时
+        /// 会把 Win8.1/10 报成 6.2。
+        /// </summary>
+        static bool CheckWindowsVersion()
+        {
+            int major = 0, minor = 0, build = 0;
+            try
+            {
+                OSVERSIONINFOEX info = new OSVERSIONINFOEX();
+                info.dwOSVersionInfoSize = Marshal.SizeOf(typeof(OSVERSIONINFOEX));
+                RtlGetVersion(ref info);
+                major = info.dwMajorVersion;
+                minor = info.dwMinorVersion;
+                build = (int)info.dwBuildNumber;
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    Version v = Environment.OSVersion.Version;
+                    major = v.Major;
+                    minor = v.Minor;
+                    build = v.Build;
+                }
+                catch (Exception)
+                {
+                    return true; // 探测失败就不拦
+                }
+            }
+            if (major > 10 || (major == 10))
+            {
+                return true;
+            }
+            string name = "当前 Windows（内核 " + major + "." + minor + "." + build + "）";
+            if (major == 6 && minor == 1) name = "Windows 7";
+            else if (major == 6 && minor == 2) name = "Windows 8";
+            else if (major == 6 && minor == 3) name = "Windows 8.1";
+            else if (major == 6 && minor == 0) name = "Windows Vista";
+            else if (major == 5) name = "Windows XP";
+
+            string message =
+                "lite browser 需要 Windows 10 或 Windows 11（64 位）。\n\n"
+                + "检测到：" + name + "\n\n"
+                + "本程序由 Python 3.13 + Qt 6 构建，这两个组件都不再支持旧版 Windows，"
+                + "因此在当前系统上无法运行。\n\n"
+                + "如果在 Windows 7 SP1 / 8.1 上使用：需要使用 Qt 5.15 + Python 3.8 的旧系统构建"
+                + "（需另行编译），并且 WebView2 运行时在 Win7 上最高只到 Edge 109。\n"
+                + "Windows XP SP3 无法运行（Qt 与 WebView2 都早已不支持）。";
+            try
+            {
+                MessageBox.Show(message, "lite browser 安装程序 - 系统不兼容",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception)
+            {
+                Console.Error.WriteLine(message);
+            }
+            return false;
+        }
+
+        [DllImport("ntdll.dll", CharSet = CharSet.Unicode)]
+        private static extern int RtlGetVersion(ref OSVERSIONINFOEX versionInfo);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        internal struct OSVERSIONINFOEX
+        {
+            public int dwOSVersionInfoSize;
+            public int dwMajorVersion;
+            public int dwMinorVersion;
+            public int dwBuildNumber;
+            public int dwPlatformId;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+            public string szCSDVersion;
+            public ushort wServicePackMajor;
+            public ushort wServicePackMinor;
+            public ushort wSuiteMask;
+            public byte wProductType;
+            public byte wReserved;
+        }
         [STAThread]
         static void Main(string[] args)
         {
+            if (!CheckWindowsVersion())
+            {
+                Environment.Exit(3);
+                return;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

@@ -161,6 +161,12 @@ EXTRA: dict[str, str] = {
     '（未指定 @match/@include，不会运行）':
         '(no @match/@include given, so it never runs)',
 
+    '\n系统支持：': '\nSystem support: ',
+    '系统兼容性提示': 'System compatibility notice',
+    '仍然继续': 'Continue anyway',
+    '退出': 'Exit',
+    '\n当前内核：{0}\n': '\nCurrent engine: {0}\n',
+    '\n报告已保存：{0}\n': '\nReport saved: {0}\n',
     # ---- 其它固定文案 ----
     "中文（简体）": "Chinese (Simplified)",
     "界面语言已切换为 {0}。\n菜单与对话框将在重新启动程序后全部生效。":

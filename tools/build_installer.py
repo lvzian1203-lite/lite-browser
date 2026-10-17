@@ -168,10 +168,17 @@ def main() -> int:
 
     if args.portable:
         portable = args.out / f"{APP_NAME}-{VERSION}-便携版.zip"
+        check_script = ROOT / "tools" / "portable-check" / "检查系统版本.bat"
+        compat_note = ROOT / "docs" / "兼容性.md"
         with zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for path in sorted((work / "stage").rglob("*")):
                 if path.is_file():
                     archive.write(path, path.relative_to(work / "stage").as_posix())
+            # 旧系统用户先看到原因，而不是对着一个打不开的 exe 猜
+            if check_script.exists():
+                archive.write(check_script, "检查系统版本.bat")
+            if compat_note.exists():
+                archive.write(compat_note, "兼容性说明.md")
         lines.append(f"便携版：{portable} ({human(portable.stat().st_size)})")
         lines.append(f"便携版 SHA256：{sha256(portable)}")
 
