@@ -1053,13 +1053,25 @@ class MainWindow(XPWindow):
             return
         if target.startswith("allow?"):
             query = parse_qs(target[6:])
-            real = unquote((query.get("url") or [""])[0])
+            raw = (query.get("url") or [""])[0]
+            # parse_qs 已解码一次；再 unquote 一次作为兼容（部分旧链接是双重编码）
+            candidates = {raw, unquote(raw)}
+            real = unquote(raw)
             if not real:
                 return
-            engine._allow_once.add(real)
+            # v1.7.6 安全修复：只允许放行"当前被拦下的那个地址"。
+            # 旧版把 lite:allow?url= 里的任意地址塞进 _allow_once，而任何网页
+            # 都能通过 location.href='lite:allow?url=...' 触发本函数，
+            # 于是恶意站点可以先给自己发一张"本次放行"通行证，再导航过去，
+            # 从而完全跳过可疑网址警告页。
+            pending = (engine._blocked_url or "").strip()
+            if not pending or pending not in candidates:
+                log.info("忽略不匹配的 lite:allow 请求：%s（当前拦截：%s）", real, pending)
+                return
+            engine._allow_once.add(pending)
             engine._error_url = ""
             engine._blocked_url = ""
-            engine.load(real)
+            engine.load(pending)
             return
         if target.startswith("adpick?"):
             self._accept_ad_pick(engine, command)
@@ -1069,14 +1081,27 @@ class MainWindow(XPWindow):
     # 广告标记与屏蔽
     # ------------------------------------------------------------------ #
     def _accept_ad_pick(self, engine: BrowserEngine, command: str) -> None:
-        """收到点选结果：按域名记录规则并立即生效。"""
+        """收到点选结果：按域名记录规则并立即生效。
+
+        v1.7.6 安全修复：``lite:adpick`` 可以由网页自己触发，因此这里必须校验
+        ``host`` 与当前页面一致，否则任意站点都能往别的域名的规则表里写选择器。
+        """
         from .adblock import parse_pick_command
+        from urllib.parse import urlsplit
 
         selector, host = parse_pick_command(command)
         if not selector:
             self.lbl_status.setText(tr("未能生成选择器，广告标记已取消"))
             return
         page_url = engine.current_url() or host
+        current_host = ""
+        try:
+            current_host = (urlsplit(page_url).hostname or "").lower()
+        except ValueError:
+            current_host = ""
+        if host and current_host and host.lower() != current_host:
+            log.info("忽略跨站 adpick：host=%s 当前=%s", host, current_host)
+            return
         rule = self.adblock.add(page_url or host, selector)
         if rule is None:
             self.lbl_status.setText(tr("广告标记失败：网页地址无效"))

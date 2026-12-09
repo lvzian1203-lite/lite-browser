@@ -1,6 +1,6 @@
 # 更新日志
 
-lite browser 从 **v1.1.0086** 到 **v1.6.95** 的完整更新记录（按版本倒序）。
+lite browser 从 **v1.1.0086** 到 **v1.7.6** 的完整更新记录（按版本倒序）。
 
 > 版本号并非严格语义化版本：早期使用日期型编号（如 `1.1.0086`），
 > 自 `1.6.0` 起改为「主版本.次版本.修订号」的形式。
@@ -9,6 +9,7 @@ lite browser 从 **v1.1.0086** 到 **v1.6.95** 的完整更新记录（按版本
 
 | 版本 | 日期 | 一句话概括 |
 | --- | --- | --- |
+| [1.7.6](#176) | 2026-12-10 | 安全修复：WebView2 消息桥来源校验、GM 跨域请求改走 safefetch（堵住任意网页读取本地文件）、回包通道不可覆盖、lite: 内部命令收紧 |
 | [1.7.5](#175) | 2026-10-11 | 新增油猴脚本（userscript）支持（用户决定是否安装、导向 tampermonkey.net）；补充系统要求说明与旧系统提示 |
 | [1.7.4](#174) | 2026-10-11 | 修复英文界面工具栏按钮被挤出可视区、空白页黑屏、创建桌面快捷方式.bat 无法运行；测试跨平台修复 |
 | [1.7.3](#173) | 2026-10-11 | 修复首页在部分入口无法加载、哈基米主题重绘为可爱风、「关于」的界面风格随当前主题变化 |
@@ -27,6 +28,106 @@ lite browser 从 **v1.1.0086** 到 **v1.6.95** 的完整更新记录（按版本
 
 ---
 
+## 1.7.6
+
+发布日期：2026-12-10
+
+本版是一次**纯安全修复**，不改界面、不改功能语义。起因是对 v1.7.5 二进制做完整静态审计
+（解包 PyInstaller 归档 + 反汇编全部 3.13 字节码）时发现：油猴脚本的宿主消息桥没有做
+来源校验，而 `GM_xmlhttpRequest` 直接走了裸 `urllib`——两者组合起来构成“任意网页读取
+本机任意文件”的完整攻击链。
+
+### 一、WebView2 消息桥来源校验（高危）
+
+**问题**：`chrome.webview.postMessage` 对任何被加载的文档都可用，WebView2 把来源校验
+完全交给宿主；v1.7.5 的 `_on_web_message` 只取 `args.TryGetWebMessageAsString()`，
+**从未读过 `args.Source`**。任何网站（或页面里的跨源 iframe、被投毒的第三方脚本）
+都能直接调用完整 GM API。
+
+**修复**：
+
+* 新增 `WebView2Engine._message_source_ok(args)`：按 `args.Source` 的 scheme + host
+  与当前文档逐项比对，不一致即丢弃并写 `log.warning`；
+* 当前文档尚未确定（`about:` / 正在导航）时一律拒绝，避免时序窗口；
+* 校验放在 JSON 解析之后、**任何特权动作之前**。
+
+### 二、GM_xmlhttpRequest 改走 safefetch（高危）
+
+**问题**：`_perform_request` 使用 `urllib.request.urlopen`。`urllib` 默认启用
+`FileHandler`，于是 `file:///C:/Users/…/Documents/xxx` 会被当成普通请求读取，内容装进
+`body` 回传页面；`http://127.0.0.1/`、`192.168.*`、`169.254.169.254`（云元数据）也能被
+当作内网探针使用。原先 Ruffle 代理已有完整 SSRF 防护（`safefetch.py`），但这条路径
+完全绕过了它。
+
+**修复**：新增 `safefetch.request()`，与 `safefetch.fetch()` 共用同一套校验：
+
+* scheme 白名单（仅 `http` / `https`），`file:` / `data:` / `javascript:` 直接拒绝；
+* `resolve_public()` 要求**全部**解析结果为公网地址（沿用 v1.7.0 的判定，
+  含 IPv4-mapped IPv6、组播、保留段）；
+* TCP 连接钉死在已校验 IP（`_pinned_connection`），逐跳重新校验，最多 5 次跳转；
+* 响应体积上限；301/302/303 降级为 GET 并丢弃请求体，307/308 保留方法与请求体；
+* 方法与请求头白名单：`Host / Connection / Content-Length / Transfer-Encoding /
+  Accept-Encoding / Proxy-Connection / Upgrade / Keep-Alive / TE / Trailer` 一律不可覆盖；
+  头名或头值含 CRLF 直接丢弃（防请求头注入与响应拆分）。
+
+`_perform_request` 返回结构保持不变（`ok / status / statusText / body / url`），
+被拒时返回 `ok=False` 并在日志里记录原因，用户脚本侧感知为普通网络失败。
+
+### 三、GM 回包通道不可被页面覆盖（高危）
+
+**问题**：`window.__lbGmResult` 是普通全局函数，页面把它替换掉之后，其他脚本的 GM 响应
+（含 Cookie、接口返回）会被静默劫持。
+
+**修复**：注入脚本改用 `Object.defineProperty(window, name, { value, writable: false,
+enumerable: false, configurable: false })` 固定 `__lbGmResult` / `__lbGmMenu`；
+若页面上已存在不可配置的同名属性（极端情况），退化为直接赋值并保持可用。
+
+### 四、`lite:` 内部命令收紧（中危）
+
+**问题**：`engine.handle_internal_url()` 会把任何 `lite:` 开头的 URL 直接转成
+`command_requested`，而网页可以 `location.href = 'lite:allow?url=...'`：
+
+* `lite:allow?url=<任意地址>` 会把它塞进 `_allow_once` → **恶意站点可以给自己发
+  “本次放行”通行证，再导航过去，完全跳过可疑网址警告页**；
+* `lite:adpick?selector=&host=` 允许跨站写入广告屏蔽规则。
+
+**修复**：
+
+* `lite:allow` 只放行与 `engine._blocked_url` 完全一致的地址（兼容一次/两次 URL 编码），
+  不匹配则记日志并忽略；
+* `lite:adpick` 校验 `host` 与当前页面 host 一致，跨站写入忽略；
+* `handle_gm_message` 的 `value` / `menu` 分支要求 `store.at(id)` 命中——只允许操作
+  **已安装脚本**的数据；`open` 分支只允许 `http` / `https`，挡掉 `file:` / `lite:` /
+  `javascript:` 等能操纵本程序自身界面的 scheme。
+
+### 五、用户脚本安装与依赖下载加固
+
+`UserScriptStore.parse_url()` 与 `@require` 下载同样改走 `safefetch.request()`：
+把链接拖进浏览器、或在页面里点击 `.user.js`，都不会再让本程序去访问内网或本地文件。
+
+### 六、测试
+
+新增 `tests/test_security_hardening.py`（29 用例）：
+
+* `safefetch.request` 的 scheme / 内网地址 / 危险方法拦截；
+* 危险请求头与 CRLF 头注入过滤；
+* `_perform_request` 对 `file://`、`127.0.0.1`、`10.0.0.1`、大写 `FILE://` 的回归断言；
+* `handle_gm_message` 各分支的权限校验（含“未知脚本 ID 不得写值”）；
+* `lite:allow` 精确匹配（放行同一地址 / 拒绝其他地址 / 无拦截地址时拒绝）；
+* `_message_source_ok` 的同源放行与跨源、跨 scheme、空来源、未知文档拒绝。
+
+本机结果：**29 项新测试全部通过**；全量 `pytest tests` 为 284 passed / 12 skipped /
+3 failed，其中 3 个失败为 DPAPI 在测试容器内不可用导致（`CryptProtectData` 返回失败，
+`DataVault.initialize()` 为 False），**在未修改的 v1.7.5 源码上同样失败**，与本版改动无关；
+`ruff check litebrowser tests` 无告警。
+
+### 七、升级提示
+
+* 本版没有配置格式变更，直接覆盖安装即可；
+* 若你曾在 v1.7.5 上打开过不可信的网页，建议顺手清理
+  `%APPDATA%\\LiteBrowser\\webview2` 下的站点数据（设置 → 隐私与安全 → 清除站点数据）。
+
+---
 ## 1.7.5
 
 发布日期：2026-10-11

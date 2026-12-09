@@ -13,6 +13,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Callable, Optional
+from urllib.parse import urlsplit
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
@@ -1287,6 +1288,39 @@ class WebView2Engine(BrowserEngine):
         if url:
             self.new_window_requested.emit(url)
 
+    def _message_source_ok(self, args) -> bool:
+        """判断一条 web message 是否来自本标签页**自身的文档**。
+
+        ``chrome.webview.postMessage`` 对任何被加载的文档都可用（包括你正在
+        浏览的任意网站、以及页面里的跨源 iframe），WebView2 把"校验来源"这件
+        事完全交给宿主。v1.7.5 及更早版本没有校验，等于把 GM API（含跨域请求
+        与 ``file:`` 读取）开放给全互联网；v1.7.6 起按来源 origin 放行。
+        """
+        try:
+            source = str(getattr(args, "Source", "") or "")
+        except Exception:  # noqa: BLE001
+            return False
+        if not source:
+            return False
+        current = str(self.current_url() or "")
+        try:
+            src = urlsplit(source)
+            cur = urlsplit(current)
+        except ValueError:
+            return False
+        src_scheme, src_host = (src.scheme or "").lower(), (src.hostname or "").lower()
+        cur_scheme, cur_host = (cur.scheme or "").lower(), (cur.hostname or "").lower()
+        # 当前文档尚未确定（about:blank / 正在导航）：无法比对，一律拒绝
+        if not cur_scheme:
+            log.debug("丢弃 web message：当前文档未确定（source=%s）", source)
+            return False
+        if src_scheme != cur_scheme or src_host != cur_host:
+            log.warning(
+                "丢弃跨源 web message：source=%s 当前=%s", source, current
+            )
+            return False
+        return True
+
     def _on_web_message(self, sender, args) -> None:
         try:
             raw = str(args.TryGetWebMessageAsString())
@@ -1297,6 +1331,9 @@ class WebView2Engine(BrowserEngine):
         except Exception:
             return
         if not isinstance(data, dict):
+            return
+        # 来源校验必须放在解析之后、任何特权动作之前
+        if not self._message_source_ok(args):
             return
         # 用户脚本（油猴）发来的 GM 请求：交给宿主处理
         if data.get("__lite_gm"):

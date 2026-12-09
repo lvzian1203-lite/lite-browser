@@ -23,7 +23,7 @@ import http.client
 import ipaddress
 import socket
 import ssl
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Iterable
 from urllib.parse import urljoin, urlsplit
 
@@ -35,6 +35,21 @@ DEFAULT_MAX_BYTES = 64 * 1024 * 1024
 DEFAULT_TIMEOUT = 30.0
 #: 允许的 scheme
 ALLOWED_SCHEMES = ("http", "https")
+#: 调用方不得覆盖的请求头（防请求走私 / Host 混淆 / 长度与编码欺骗）
+_FORBIDDEN_HEADERS = frozenset(
+    {
+        "host",
+        "connection",
+        "content-length",
+        "transfer-encoding",
+        "accept-encoding",
+        "proxy-connection",
+        "upgrade",
+        "keep-alive",
+        "te",
+        "trailer",
+    }
+)
 #: 明确视为"网页/接口响应"而非二进制资源的类型（命中即拒绝，避免拿到防盗链页面）
 HTML_LIKE_TYPES = (
     "text/html",
@@ -71,12 +86,18 @@ class ResponseTooLarge(FetchError):
 
 @dataclass
 class FetchResult:
-    """一次成功抓取的结果。"""
+    """一次成功抓取的结果。
+
+    ``status`` / ``headers`` 仅在 :func:`request` 中填充，:func:`fetch` 保持默认值，
+    因此旧调用方无需改动。
+    """
 
     body: bytes
     content_type: str
     final_url: str
     redirects: int
+    status: int = 200
+    headers: dict[str, str] = field(default_factory=dict)
 
 
 # --------------------------------------------------------------------------- #
@@ -180,8 +201,27 @@ def _pinned_connection(scheme: str, hostname: str, port: int, ip: str,
     return conn
 
 
+def _sanitize_headers(extra: dict[str, str] | None) -> dict[str, str]:
+    """过滤调用方传入的请求头：禁止覆盖关键头，禁止 CRLF 注入。"""
+    clean: dict[str, str] = {}
+    for raw_name, raw_value in (extra or {}).items():
+        name = str(raw_name).strip()
+        if not name or any(ch in name for ch in "\r\n:"):
+            continue
+        if name.lower() in _FORBIDDEN_HEADERS:
+            continue
+        value = str(raw_value)
+        if any(ch in value for ch in "\r\n"):
+            continue
+        clean[name] = value
+    return clean
+
+
 def _single_request(url: str, timeout: float, max_bytes: int,
-                    referer: str = "") -> tuple[int, dict[str, str], bytes, str]:
+                    referer: str = "",
+                    method: str = "GET",
+                    extra_headers: dict[str, str] | None = None,
+                    body: bytes | None = None) -> tuple[int, dict[str, str], bytes, str]:
     """发起一次请求（不跟随跳转），返回 (状态码, 响应头, 正文, 最终 URL)。"""
     scheme, hostname, port = validate_url(url)
     addresses = resolve_public(hostname, port)
@@ -209,12 +249,14 @@ def _single_request(url: str, timeout: float, max_bytes: int,
         pass
     else:
         headers["Referer"] = f"{scheme}://{parts.netloc}/"
+    # 调用方自定义头放在最后（仍经过白名单过滤，Host / Content-Length 等改不动）
+    headers.update(_sanitize_headers(extra_headers))
 
     last_error: Exception | None = None
     for ip in addresses:
         conn = _pinned_connection(scheme, hostname, port, ip, timeout)
         try:
-            conn.request("GET", path, headers=headers)
+            conn.request(method, path, body=body, headers=headers)
             response = conn.getresponse()
 
             declared = response.getheader("Content-Length")
@@ -306,6 +348,67 @@ def is_public_host(host: str) -> bool:
     except FetchError:
         return False
     return True
+
+
+#: GM_xmlhttpRequest 允许的方法
+_REQUEST_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"})
+#: 跨域请求默认体积上限（比资源抓取小，避免页面把本程序当下载器）
+DEFAULT_REQUEST_BYTES = 8 * 1024 * 1024
+
+
+def request(
+    target: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    body: bytes | None = None,
+    referer: str = "",
+    max_bytes: int = DEFAULT_REQUEST_BYTES,
+    timeout: float = DEFAULT_TIMEOUT,
+    max_redirects: int = MAX_REDIRECTS,
+) -> FetchResult:
+    """供用户脚本（GM_xmlhttpRequest）使用的受限跨域请求。
+
+    与 :func:`fetch` 共用同一套 SSRF 防护（scheme 白名单 + 全地址公网校验 +
+    IP 钉住 + 逐跳重新校验 + 体积上限），区别只是允许自定义方法、请求头与
+    请求体，并且**不**按 Content-Type 拒绝网页响应（用户脚本本来就要读 HTML）。
+
+    调用方不得借此访问 ``file:`` 等本地协议——这正是旧版实现被绕过的入口。
+    """
+    if not target:
+        raise FetchError("目标为空")
+    verb = str(method or "GET").strip().upper()
+    if verb not in _REQUEST_METHODS:
+        raise FetchError(f"不支持的请求方法：{verb}")
+    if verb in ("GET", "HEAD"):
+        payload = None
+    else:
+        payload = body
+    extra = _sanitize_headers(headers)
+
+    current = target
+    current_verb = verb
+    current_body = payload
+    for hop in range(max_redirects + 1):
+        status, resp_headers, resp_body, final_url = _single_request(
+            current, timeout, max_bytes, referer,
+            method=current_verb, extra_headers=extra, body=current_body,
+        )
+        if status in (301, 302, 303, 307, 308):
+            location = resp_headers.get("location") or ""
+            if not location:
+                raise FetchError(f"HTTP {status} 跳转缺少 Location")
+            nxt = urljoin(current, location.strip())
+            # 301/302/303 按浏览器惯例降级为 GET，并丢弃请求体
+            if status in (301, 302, 303) and current_verb not in ("GET", "HEAD"):
+                current_verb, current_body = "GET", None
+            current = nxt
+            continue
+        content_type = (resp_headers.get("content-type") or "").split(";")[0].strip().lower()
+        return FetchResult(body=resp_body, content_type=content_type,
+                           final_url=final_url, redirects=hop,
+                           status=status, headers=resp_headers)
+    raise TooManyRedirects(f"跳转超过 {max_redirects} 次")
 
 
 def allowed_schemes() -> Iterable[str]:

@@ -20,9 +20,6 @@ import re
 import shutil
 import threading
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -32,6 +29,7 @@ from PySide6.QtCore import QObject, Signal
 from .crypto import DataVault
 from .i18n import tr
 from .version import APP_VERSION
+from . import safefetch
 
 #: 代表脚本/宿主发请求时使用的 UA（不伪装成具体浏览器版本，避免被站点判为异常）
 USERSCRIPT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) lite browser'
@@ -292,11 +290,18 @@ class UserScriptStore(QObject):
         return parse_userscript(text, Path(filename).stem)
 
     def parse_url(self, url: str, timeout: int = 20) -> UserScript:
-        """只下载并解析，不写磁盘。失败抛异常，由调用方提示用户。"""
-        request = urllib.request.Request(url, headers={"User-Agent": USERSCRIPT_UA})
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read(REQUIRE_LIMIT * 4)
-        text = raw.decode("utf-8", errors="replace")
+        """只下载并解析，不写磁盘。失败抛异常，由调用方提示用户。
+
+        v1.7.6：改走 safefetch（只允许 http/https、拒绝内网地址、限制体积），
+        避免"拖一个链接进来"就能让本程序去探测内网。
+        """
+        result = safefetch.request(
+            url,
+            headers={"User-Agent": USERSCRIPT_UA},
+            max_bytes=REQUIRE_LIMIT * 4,
+            timeout=float(timeout),
+        )
+        text = result.body.decode("utf-8", errors="replace")
         name = url.split("?")[0].rstrip("/").split("/")[-1] or "script.user.js"
         if not name.endswith(".js"):
             name += ".user.js"
@@ -353,10 +358,13 @@ class UserScriptStore(QObject):
                 count += 1
                 continue
             try:
-                request = urllib.request.Request(url, headers={"User-Agent": USERSCRIPT_UA})
-                with urllib.request.urlopen(request, timeout=20) as response:
-                    data = response.read(REQUIRE_LIMIT)
-                target.write_bytes(data)
+                result = safefetch.request(
+                    url,
+                    headers={"User-Agent": USERSCRIPT_UA},
+                    max_bytes=REQUIRE_LIMIT,
+                    timeout=20.0,
+                )
+                target.write_bytes(result.body)
                 count += 1
             except Exception:
                 continue
@@ -467,21 +475,37 @@ _BOOTSTRAP_JS = r"""
   var callbacks = {};
   var menus = [];
 
-  window.__lbGmResult = function (id, payload) {
+  // 宿主回包入口。**必须不可被页面覆盖**：旧版直接赋值成普通全局函数，
+  // 任意网页把它替换掉就能截获其他脚本的 GM_xmlhttpRequest 响应
+  // （包括本应只给脚本看的 Cookie / 内网数据）。
+  function __lbGmResult(id, payload) {
     var entry = callbacks[id];
     if (!entry) { return; }
     delete callbacks[id];
     try { entry(payload); } catch (e) { console.error('[lite browser] GM 回调异常', e); }
-  };
+  }
 
-  window.__lbGmMenu = function (scriptId, commandId) {
+  function __lbGmMenu(scriptId, commandId) {
     for (var i = 0; i < menus.length; i++) {
       if (menus[i].scriptId === scriptId && menus[i].commandId === commandId) {
         try { menus[i].fn(); } catch (e) { console.error(e); }
         return;
       }
     }
-  };
+  }
+
+  function __lbInstallBridge(name, fn) {
+    try {
+      Object.defineProperty(window, name, {
+        value: fn, writable: false, enumerable: false, configurable: false
+      });
+      return;
+    } catch (e) { /* 页面上已有不可配置的同名属性 */ }
+    try { window[name] = fn; } catch (e) { /* 冻结的 window，放弃 */ }
+  }
+
+  __lbInstallBridge('__lbGmResult', __lbGmResult);
+  __lbInstallBridge('__lbGmMenu', __lbGmMenu);
 
   function localKey(scriptId, key) { return LOCAL_PREFIX + scriptId + '_' + key; }
 
@@ -665,13 +689,29 @@ def handle_gm_message(
     post_to_page: Callable[[str], None],
     open_tab: Optional[Callable[[str], None]] = None,
 ) -> bool:
-    """处理页面发来的 GM 请求，返回是否已处理。"""
+    """处理页面发来的 GM 请求，返回是否已处理。
+
+    **安全须知（v1.7.6）**：网页能直接调用本函数（``chrome.webview.postMessage``），
+    所以每条分支都必须自己把好关：
+
+    * ``value`` / ``menu`` 只允许操作**已安装脚本**的存储（``store.at(id)`` 命中才行），
+      否则任意页面都能往别人的脚本数据里塞脏值；
+    * ``open`` 只允许 http/https，挡掉 ``file:`` / ``lite:`` / ``javascript:`` 等能
+      操纵本程序自身界面的 scheme；
+    * ``xhr`` 交给 :func:`_perform_request`，由 safefetch 做 SSRF 校验。
+    """
     op = payload.get("__lite_gm")
     if not op:
         return False
 
+    # 统一取一次脚本 ID，下面各分支都要求它是"真实安装过的脚本"
+    script_id = str(payload.get("id") or "")
+    known_script = bool(script_id) and store.at(script_id) is not None
+
     if op == "value":
-        script_id = str(payload.get("id") or "")
+        if not known_script:
+            log.debug("忽略来源不明的 GM_setValue：id=%s", script_id)
+            return True
         key = str(payload.get("key") or "")
         if payload.get("remove"):
             store.delete_value(script_id, key)
@@ -680,13 +720,19 @@ def handle_gm_message(
         return True
 
     if op == "open":
-        url = str(payload.get("url") or "")
-        if url and open_tab is not None:
-            open_tab(url)
+        url = str(payload.get("url") or "").strip()
+        if not url or open_tab is None:
+            return True
+        if not url.lower().startswith(("http://", "https://")):
+            log.info("GM_openInTab 被拒绝（非 http/https）：%s", url)
+            return True
+        open_tab(url)
         return True
 
     if op == "menu":
-        script_id = str(payload.get("id") or "")
+        if not known_script:
+            log.debug("忽略来源不明的 GM_registerMenuCommand：id=%s", script_id)
+            return True
         store.menu_commands.setdefault(script_id, []).append(
             (str(payload.get("name") or "菜单命令"), str(payload.get("commandId") or ""))
         )
@@ -695,7 +741,6 @@ def handle_gm_message(
     if op == "xhr":
         request_id = str(payload.get("requestId") or "")
         details = payload.get("details") or {}
-        script_id = str(payload.get("id") or "")
         log.debug("GM 跨域请求 %s：%s %s", request_id, details.get("method"), details.get("url"))
 
         def worker() -> None:
@@ -722,7 +767,15 @@ def handle_gm_message(
 
 
 def _perform_request(details: dict) -> dict:
-    """代表用户脚本发起 HTTP 请求（不受同源策略限制）。"""
+    """代表用户脚本发起 HTTP 请求（不受同源策略限制）。
+
+    **安全须知（v1.7.6）**：本函数由网页侧消息触发，因此绝不能使用裸
+    ``urllib.request.urlopen``——那会顺着 ``FileHandler`` 读到 ``file://``
+    本地文件，并让任意网页把本程序当成内网探针。这里统一走
+    :func:`litebrowser.safefetch.request`：scheme 白名单（仅 http/https）、
+    全部解析地址必须是公网、TCP 钉住已校验 IP、逐跳重新校验、体积上限，
+    与 Ruffle 代理共用同一套 SSRF 防护。
+    """
     url = str(details.get("url") or "")
     method = str(details.get("method") or "GET").upper()
     headers = details.get("headers") or {}
@@ -733,31 +786,38 @@ def _perform_request(details: dict) -> dict:
     if data is not None:
         body = data.encode("utf-8") if isinstance(data, str) else bytes(data)
 
+    extra = {str(k): str(v) for k, v in (headers or {}).items()}
+    if not any(k.lower() == "user-agent" for k in extra):
+        extra["User-Agent"] = USERSCRIPT_UA
+
     try:
-        request = urllib.request.Request(url, data=body, method=method)
-        for key, value in (headers or {}).items():
-            request.add_header(str(key), str(value))
-        if not any(str(k).lower() == "user-agent" for k in (headers or {})):
-            request.add_header("User-Agent", USERSCRIPT_UA)
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read(REQUIRE_LIMIT * 8)
-            charset = response.headers.get_content_charset() or "utf-8"
-            try:
-                text = raw.decode(charset, errors="replace")
-            except LookupError:
-                text = raw.decode("utf-8", errors="replace")
-            return {
-                "ok": True,
-                "status": response.status,
-                "statusText": response.reason or "",
-                "body": text,
-                "url": response.geturl(),
-            }
-    except urllib.error.HTTPError as exc:
+        result = safefetch.request(
+            url,
+            method=method,
+            headers=extra,
+            body=body,
+            max_bytes=REQUIRE_LIMIT * 8,
+            timeout=timeout,
+        )
+        raw = result.body
+        charset = ""
+        for key, value in result.headers.items():
+            if key.lower() == "content-type" and "charset=" in value.lower():
+                charset = value.lower().split("charset=", 1)[1].split(";", 1)[0].strip()
         try:
-            text = exc.read(REQUIRE_LIMIT).decode("utf-8", errors="replace")
-        except Exception:
-            text = ""
-        return {"ok": False, "status": exc.code, "statusText": str(exc.reason), "body": text, "url": url}
+            text = raw.decode(charset or "utf-8", errors="replace")
+        except LookupError:
+            text = raw.decode("utf-8", errors="replace")
+        return {
+            "ok": 200 <= result.status < 400,
+            "status": result.status,
+            "statusText": "",
+            "body": text,
+            "url": result.final_url,
+        }
+    except safefetch.FetchError as exc:
+        # 被安全策略拒绝（file: / 私网地址 / 体积超限 …）一律按失败返回
+        log.info("GM 请求被拒绝：%s -> %s", url, exc)
+        return {"ok": False, "status": 0, "statusText": str(exc), "body": "", "url": url}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "status": 0, "statusText": str(exc), "body": "", "url": url}

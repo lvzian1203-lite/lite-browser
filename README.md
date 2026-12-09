@@ -17,7 +17,7 @@
 还内置了 **Ruffle**（开源 Flash 运行时，无广告），Flash 小游戏网站可以直接游玩；
 以及**手动标记屏蔽网页广告**与**自动拦截弹窗**。
 
-> 作者：**lvzian**　版本：**1.7.5**　许可证：**MIT**　界面语言：**中文（简体）/ English**
+> 作者：**lvzian**　版本：**1.7.6**　许可证：**MIT**　界面语言：**中文（简体）/ English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -415,7 +415,7 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 ## 九、关于
 
 - 名称：**lite browser**
-- 版本：**1.7.5**
+- 版本：**1.7.6**
 - 作者：**lvzian**
 - 界面风格：Windows XP (Luna) / 98 / 7 / 8.1 / 10（可切换，支持深色模式与自定义边框色）
 - 版权：Copyright (C) 2026 lvzian
@@ -436,6 +436,53 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
+
+### 1.7.6
+
+**1. 安全修复：WebView2 网页消息桥（高危）**
+
+`chrome.webview.postMessage` 对**任何被加载的文档**都可用（包括你正在浏览的任意网站
+和页面里的跨源 iframe），来源校验完全由宿主负责。旧版 `_on_web_message` 没有检查
+`args.Source`，等于把 GM API（含跨域请求）开放给全互联网；同时回包入口
+`window.__lbGmResult` 是普通全局函数，页面可以替换它来截获其他脚本的响应。
+
+* 新增 `_message_source_ok()`：按 `args.Source` 的 scheme + host 与当前文档逐项比对，
+  跨源消息（含跨源 iframe、`about:blank`）一律丢弃并记日志；
+* `__lbGmResult` / `__lbGmMenu` 改用 `Object.defineProperty(..., writable: false,
+  configurable: false)` 固定，页面无法再覆盖回包入口。
+
+**2. 安全修复：`GM_xmlhttpRequest` 改走 `safefetch`（高危）**
+
+旧版 `_perform_request` 使用裸 `urllib.request.urlopen`：`file://` 会走 `FileHandler`
+**直接读取本机任意文件**并把内容回传给页面；`http://127.0.0.1/`、`http://192.168.x.x/`、
+`http://169.254.169.254/` 也会被当作内网探针。现在统一走本版新增的
+`safefetch.request()`，与 Ruffle 代理共用同一套 SSRF 防护：
+
+* 只允许 `http / https`；解析出的**全部**地址必须是公网（拒绝 loopback / private /
+  link-local / multicast / 云元数据地址）；
+* TCP 连接钉住在已校验 IP 上（防 DNS 重绑定）、逐跳重新校验、响应体积上限、
+  301/302/303 降级 GET 并丢弃请求体；
+* 方法与请求头白名单：禁止覆盖 `Host / Content-Length / Transfer-Encoding /
+  Accept-Encoding / Connection` 等关键头，拒绝含 CRLF 的头名与头值（防头注入）。
+
+**3. 安全修复：`lite:` 内部命令不再能被网页滥用**
+
+* `lite:allow?url=` 只允许放行**当前被拦下的那个地址**（与 `_blocked_url` 精确比对），
+  恶意站点无法再给自己发一张"本次放行"通行证、绕开可疑网址警告页；
+* `lite:adpick` 校验 `host` 与当前页面一致，跨站写广告规则被忽略；
+* `GM_setValue / GM_deleteValue / GM_registerMenuCommand` 要求 `id` 必须是
+  **已安装的脚本**，否则直接忽略。
+
+**4. 加固：用户脚本安装与 `@require` 依赖下载**
+
+`parse_url()` 与 `@require` 下载同样改走 `safefetch.request()`——拖一个链接进来
+不能再让本程序去访问内网或本地文件。
+
+**5. 测试**
+
+新增 `tests/test_security_hardening.py`（33 用例）：scheme 与内网地址拦截、
+危险请求头过滤、`file://` 读取回归、GM 各分支权限、`lite:allow` 精确匹配、
+跨源 web message 拦截。原有 270+ 用例保持不变。
 
 ### 1.7.5
 
@@ -962,7 +1009,7 @@ Rendering is handled by two Chromium engines, chosen automatically:
 A built-in **Ruffle** runtime (the open-source Flash player, with no ads) lets Flash game sites run
 directly, and the browser also offers **manual marking of web ads** for blocking plus **automatic popup blocking**.
 
-> Author: **lvzian**　Version: **1.7.5**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
+> Author: **lvzian**　Version: **1.7.6**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -1352,7 +1399,7 @@ Delete the `%APPDATA%\LiteBrowser` folder and start the program again.
 ## 9. About
 
 - Name: **lite browser**
-- Version: **1.7.5**
+- Version: **1.7.6**
 - Author: **lvzian**
 - Interface styles: Windows XP (Luna) / 98 / 7 / 8.1 / 10 (switchable, with dark mode and a custom border colour)
 - Copyright: Copyright (C) 2026 lvzian
@@ -1379,6 +1426,59 @@ The installer checks the OS version before extracting and explains the problem i
 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
+
+### 1.7.6
+
+**1. Security fix: WebView2 web-message bridge (high severity)**
+
+`chrome.webview.postMessage` is available to **every loaded document** — including any
+website you happen to visit and any cross-origin iframe inside it — and WebView2 leaves
+source validation entirely to the host. v1.7.5's `_on_web_message` never looked at
+`args.Source`, which exposed the whole GM API (cross-origin requests included) to the
+open internet; on top of that, the reply entry point `window.__lbGmResult` was a plain
+global function that any page could replace to harvest other scripts' responses.
+
+* Added `_message_source_ok()`: compares `args.Source` scheme + host against the current
+  document and drops anything cross-origin (cross-origin iframes, `about:blank`) with a log entry;
+* `__lbGmResult` / `__lbGmMenu` are now pinned with `Object.defineProperty(..., writable: false,
+  configurable: false)`, so pages can no longer replace the reply channel.
+
+**2. Security fix: `GM_xmlhttpRequest` now goes through `safefetch` (high severity)**
+
+The old `_perform_request` used bare `urllib.request.urlopen`: `file://` went through
+`FileHandler` and **read arbitrary local files** straight back into the page, while
+`http://127.0.0.1/`, `http://192.168.x.x/` and `http://169.254.169.254/` could be used as
+intranet probes. Both now go through the new `safefetch.request()`, sharing the same SSRF
+defences as the Ruffle proxy:
+
+* only `http / https`; **every** resolved address must be public (loopback / private /
+  link-local / multicast / cloud-metadata rejected);
+* the TCP connection is pinned to the validated IP (defeats DNS rebinding), redirects are
+  re-validated hop by hop, responses are size-capped, and 301/302/303 downgrade to GET
+  with the body dropped;
+* method and header allow-lists: `Host / Content-Length / Transfer-Encoding /
+  Accept-Encoding / Connection` cannot be overridden, and CRLF in header names or values
+  is rejected (header injection).
+
+**3. Security fix: `lite:` internal commands can no longer be abused by web pages**
+
+* `lite:allow?url=` only clears **the URL that was actually blocked** (exact match against
+  `_blocked_url`), so a malicious site can no longer hand itself a one-time pass and skip
+  the suspicious-site warning page;
+* `lite:adpick` verifies that `host` matches the current page; cross-site rule writes are ignored;
+* `GM_setValue / GM_deleteValue / GM_registerMenuCommand` require `id` to be an
+  **installed script**, otherwise they are ignored.
+
+**4. Hardening: user-script install and `@require` downloads**
+
+`parse_url()` and `@require` fetching also use `safefetch.request()` now — dropping a link
+into the browser can no longer make it talk to your intranet or local files.
+
+**5. Tests**
+
+New `tests/test_security_hardening.py` (33 cases): scheme and intranet blocking, dangerous
+header filtering, `file://` read regression, per-branch GM permissions, exact `lite:allow`
+matching, and cross-origin web-message rejection. All 270+ existing tests still pass.
 
 ### 1.7.5
 
