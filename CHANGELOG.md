@@ -1,6 +1,6 @@
 # 更新日志
 
-lite browser 从 **v1.1.0086** 到 **v1.7.6** 的完整更新记录（按版本倒序）。
+lite browser 从 **v1.1.0086** 到 **v1.7.7** 的完整更新记录（按版本倒序）。
 
 > 版本号并非严格语义化版本：早期使用日期型编号（如 `1.1.0086`），
 > 自 `1.6.0` 起改为「主版本.次版本.修订号」的形式。
@@ -9,6 +9,7 @@ lite browser 从 **v1.1.0086** 到 **v1.7.6** 的完整更新记录（按版本�
 
 | 版本 | 日期 | 一句话概括 |
 | --- | --- | --- |
+| [1.7.7](#177) | 2026-12-12 | 新增 GitHub Releases 更新检测（SHA-256 校验、不自动安装）；修复 WebMessage origin 校验、用户脚本 `@grant`/`@connect` 权限、DataVault 明文降级 |
 | [1.7.6](#176) | 2026-12-10 | 安全修复：WebView2 消息桥来源校验、GM 跨域请求改走 safefetch（堵住任意网页读取本地文件）、回包通道不可覆盖、lite: 内部命令收紧 |
 | [1.7.5](#175) | 2026-10-11 | 新增油猴脚本（userscript）支持（用户决定是否安装、导向 tampermonkey.net）；补充系统要求说明与旧系统提示 |
 | [1.7.4](#174) | 2026-10-11 | 修复英文界面工具栏按钮被挤出可视区、空白页黑屏、创建桌面快捷方式.bat 无法运行；测试跨平台修复 |
@@ -25,6 +26,178 @@ lite browser 从 **v1.1.0086** 到 **v1.7.6** 的完整更新记录（按版本�
 | [1.1.0086](#110086) | 2026-10-02 | 下载模块、历史记录、无痕浏览、数据加密 |
 
 > 日期为对应版本的构建 / 发布时间。
+
+---
+
+## 1.7.7
+
+发布日期：2026-12-12
+
+本版是 **Security Hardening & Update System**：新增更新检测，同时把三处安全缺陷
+补上。核心原则是"检查不能只是提示"——所有校验都是**硬拒绝 + 日志**，没有一处
+被降级成"弹个提醒继续跑"。
+
+### 一、新增：GitHub Releases 更新检测
+
+新增 `litebrowser/updater.py`（约 500 行）与 `litebrowser/updatedialog.py`。
+
+**更新源固定**
+
+```python
+REPO_OWNER = "lvzian1203-lite"
+REPO_NAME  = "lite-browser"
+API_LATEST = "https://api.github.com/repos/lvzian1203-lite/lite-browser/releases/latest"
+```
+
+不接受任何外部注入的地址；下载 host 白名单只包含 GitHub 的发布域名
+（`github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` /
+`codeload.github.com` / `api.github.com`）。
+
+**版本比较**：SemVer，`1.7.9 < 1.7.10`，`1.7.7-beta.2 < 1.7.7-rc.1 < 1.7.7`。
+
+**资产筛选**：`*-setup.exe` 优先，其次 `*-portable.zip`；同类型取名字最短的。
+
+**SHA-256 校验**
+
+清单从 Release 正文解析，支持三种写法：
+
+```
+SHA256(lite-browser-1.7.7-setup.exe) = 394a…
+SHA256: lite-browser-1.7.7-portable.zip 394a…
+lite-browser-1.7.7-setup.exe: 394a…
+```
+
+下载时**边写边算**，结束后比对：
+
+| 情形 | 处理 |
+| --- | --- |
+| 一致 | 保留文件 |
+| 不一致 | **删除文件**并抛 `UpdateError` |
+| 清单缺失 | 保留文件，UI 明确标记"无法验证" |
+
+**失败分类**：`RateLimited`（403/429）、`NoRelease`（没有正式版）、`UpdateError`
+（非法 JSON / 结构异常 / 网络失败 / 超时 / 非白名单地址）。
+
+**不阻塞 UI**：`UpdateChecker(QObject)` 内部起 daemon 线程，结果经 Qt 信号回主线程；
+`busy` 时重复 `start()` 返回 `False`，任何异常都不会让线程静默死掉。
+
+**自动检查**：`QTimer.singleShot(2500, self._maybe_auto_update)`，按
+`startup / daily / weekly / manual` 节流。
+
+**安全边界**：不执行、不提权、不自动安装。程序能做的最后一步是"打开所在文件夹"。
+
+### 二、安全修复：WebMessage origin 校验（高危）
+
+**问题**：v1.7.6 的 `_message_source_ok()` 只比较 scheme + hostname，**没有比较端口**：
+
+```python
+if src_scheme != cur_scheme or src_host != cur_host:
+    return False
+```
+
+后果：`http://example.com:8080` 能冒充 `http://example.com`；
+`about:` / `data:` / `blob:` 的 `args.Source` 没有 hostname，朴素比较可能放行；
+基准取的是**实时 `current_url()`**，导航过程中存在竞态窗口。
+
+**修复**：新增 `litebrowser/origin.py`，把 URL 归一成
+`Origin(scheme, host, effective_port)`：
+
+* 显式端口优先，否则补 scheme 默认端口 → `https://a.com` == `https://a.com:443`；
+* `urlsplit().hostname` 天然小写、IPv6 去方括号；
+* 非法端口 / 缺 host / 相对路径 / opaque scheme / 未知 scheme → 返回 `None`（一律拒绝）。
+
+`_message_source_ok()` 改为与**文档锁定的 origin** 比较：
+
+| 时机 | 动作 |
+| --- | --- |
+| `_on_nav_starting` | `_document_origin = None`（旧基准立即作废） |
+| `_on_source_changed` | 按新 URL 更新 |
+| `_on_content_loading` | 按 `current_url()` 锁定 |
+
+导航期间的任何消息都 fail-closed。`file://` 内部页允许 `hover` / `adpick`，
+但 `__lite_gm`（特权 GM 请求）要求 `is_web_origin()`。
+
+### 三、安全修复：用户脚本权限（高危）
+
+**问题 1**：`@grant` 解析了但从没用过。`runBlock` 写死 13 个参数名，
+**任何脚本（含 `@grant none`）都能拿到 `GM_xmlhttpRequest` 和 `unsafeWindow`**。
+
+**问题 2**：没有 `@connect`，`GM_xmlhttpRequest` 只受 SSRF 约束，任意公网目标都能打。
+
+**问题 3**：没有 `@match` / `@include` 时兜底成 `*://*/*`，等于全站运行。
+
+**问题 4**：`GM_openInTab` 的消息没带 `id`，宿主无从鉴权。
+
+**修复**：
+
+* 新增 `GRANTABLE_APIS` / `ALWAYS_APIS` / `normalize_grants()`
+  （`none` 覆盖一切、未知 grant 忽略而非放行）；
+* `build_bootstrap` 下发 `grants`，`runBlock` 按它裁剪 `new Function` 的参数表——
+  未授权的 API **不在脚本作用域内**，调用得到 `ReferenceError`；
+* 新增 `connect_allowed()` 与 `@connect` 解析；未声明时**只允许页面自身 host**；
+* `safefetch.request()` 新增 `on_hop` 回调，**每一跳重定向都重新检查** `@connect`；
+* `handle_gm_message` 按 grant 二次鉴权（纵深防御），`open` 补上 `id`；
+* 移除"无 `@match` 就全站运行"的兜底；
+* 安装确认框显示**实际生效**的权限与可访问域名。
+
+**⚠️ 行为变更**：未声明 `@grant` 的脚本升级后会失去全部 GM 能力（页面操作照旧）；
+未声明 `@match` / `@include` 的脚本不再运行。两者都符合 Tampermonkey 语义。
+
+### 四、安全修复：DataVault 明文降级（高危）
+
+**问题 1**：`initialize()` 在 DPAPI 失败时静默降级：
+
+```python
+except VaultError:
+    self._wrapped = self._key      # 32 字节主密钥原文
+    self._mode = MODE_PLAIN        # 写进 master.key
+```
+
+**问题 2**：`write_text()` 在"密钥存在但未解锁"时静默 `return`，调用方以为保存成功。
+
+**问题 3**：`read_text()` 把"解密失败"折成 `None`，上层当成空数据，
+下一次保存就用空列表覆盖那份**其实只是暂时解不开**的文件。
+
+**修复**：
+
+* 新增 `MODE_PLAIN_PENDING`：DPAPI 失败时**不写盘**，只把密钥留在内存，
+  由 `main.py` 弹窗询问；默认按钮是「不保存」；
+* 新增 `accept_plain_fallback()`：用户明确接受后才落盘；
+* `write_text()` 返回 `bool`，四类失败（不可读文件 / 待确认 / 未解锁 / IO 错误）
+  都返回 `False` 并记日志；
+* 新增 `read_text_ex()` 返回 `READ_OK / READ_MISSING / READ_LOCKED / READ_CORRUPT`；
+  `READ_CORRUPT` 的文件被记入 `unreadable_files`，后续写入**直接拒绝**；
+* `describe()` 如实区分三种降级原因。
+
+### 五、测试
+
+新增 161 个用例，累计 **503 个用例 / 289 个子测试**：
+
+| 新增文件 | 用例 | 覆盖 |
+| --- | --- | --- |
+| `tests/test_origin.py` | 34 | 默认端口、IPv6、大小写、opaque scheme、非法端口 |
+| `tests/test_userscript_permissions.py` | 40 | grant 归一、API 暴露集合、`@connect`、宿主鉴权、重定向复查 |
+| `tests/test_vault_degradation.py` | 18 | DPAPI 失败不写盘、写失败可感知、**解密失败禁止覆盖** |
+| `tests/test_updater.py` | 60 | 版本比较、限流/非法响应、哈希不匹配删除、白名单、并发保护 |
+| `tests/test_engine_integration.py` | 26 | WebView2 生命周期、消息链路、Qt 导航拦截、能力差异 |
+| `tests/test_resilience.py` | 13 | 下载中断、渲染进程崩溃、标签恢复 |
+
+同时更新了 `test_security_hardening.py`（origin 语义 + 7 条新断言）、
+`test_userscripts.py`（4 条按新语义重写）。
+
+本机结果：`pytest tests` → **503 passed / 289 subtests passed**；
+`ruff check litebrowser tests` → 无告警。所有断言都是行为断言，
+没有用 `skip` 掩盖失败。
+
+### 六、升级提示
+
+1. 直接覆盖安装即可，配置格式与密钥文件格式**均未变更**；
+2. **首次启动会访问一次 GitHub API**（约 2 KB）。不想联网可在
+   「设置 → 更新」改成「仅手动检查」；
+3. 已安装的用户脚本若没写 `@grant` / `@match`，需要按 README
+   「十一、用户脚本权限」补上元数据；
+4. 若你之前在 DPAPI 不可用的环境里接受过明文主密钥，那个 `master.key` 继续可用，
+   `describe()` 会显示"主密钥以明文保存（DPAPI 不可用）"。
 
 ---
 

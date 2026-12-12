@@ -33,16 +33,40 @@ from litebrowser import userscripts as us  # noqa: E402
 # --------------------------------------------------------------------------- #
 # 替身对象
 # --------------------------------------------------------------------------- #
+class _FakeScript:
+    """带 @grant 的最小脚本替身。"""
+
+    def __init__(self, grants=(), connects=()):
+        self.id = "known-script"
+        self.grants = list(grants)
+        self.connects = list(connects)
+
+    @property
+    def grants_effective(self):
+        return us.normalize_grants(self.grants)
+
+    def has_grant(self, *apis):
+        granted = self.grants_effective
+        return any(api in granted for api in apis)
+
+    def has_capability(self, capability):
+        return self.has_grant(*us._CAP_REQUIRES.get(capability, ()))
+
+
 class _FakeStore:
     """只实现 handle_gm_message 用到的几个接口。"""
 
-    def __init__(self, ids=()):
-        self.ids = set(ids)
+    def __init__(self, scripts=None, ids=()):
+        self.scripts = dict(scripts or {})
+        for sid in ids:
+            self.scripts.setdefault(sid, _FakeScript(grants=("GM_setValue", "GM_openInTab",
+                                                             "GM_registerMenuCommand",
+                                                             "GM_xmlhttpRequest")))
         self.values: dict[tuple[str, str], object] = {}
         self.menu_commands: dict[str, list] = {}
 
     def at(self, script_id):
-        return object() if script_id in self.ids else None
+        return self.scripts.get(script_id)
 
     def set_value(self, script_id, key, value):
         self.values[(script_id, key)] = value
@@ -51,13 +75,21 @@ class _FakeStore:
         self.values.pop((script_id, key), None)
 
 
+_UNSET = object()
+
+
 class _FakeEngine:
-    def __init__(self, url="https://example.com/page", blocked=""):
+    def __init__(self, url="https://example.com/page", blocked="", document_origin=_UNSET):
         self._url = url
         self._blocked_url = blocked
         self._error_url = ""
         self._allow_once: set[str] = set()
         self.loaded: list[str] = []
+        if document_origin is _UNSET:
+            from litebrowser.origin import parse_origin
+
+            document_origin = parse_origin(url)
+        self._document_origin = document_origin
 
     def current_url(self):
         return self._url
@@ -174,7 +206,7 @@ class GmMessagePermissionTests(unittest.TestCase):
     def test_open_rejects_local_scheme(self):
         opened: list[str] = []
         ok = us.handle_gm_message(
-            {"__lite_gm": "open", "url": "file:///C:/Windows/System32/calc.exe"},
+            {"__lite_gm": "open", "id": "known-script", "url": "file:///C:/Windows/System32/calc.exe"},
             self._store(),
             post_to_page=lambda js: None,
             open_tab=opened.append,
@@ -185,7 +217,8 @@ class GmMessagePermissionTests(unittest.TestCase):
     def test_open_rejects_lite_scheme(self):
         opened: list[str] = []
         us.handle_gm_message(
-            {"__lite_gm": "open", "url": "lite:allow?url=https%3A%2F%2Fevil.example%2F"},
+            {"__lite_gm": "open", "id": "known-script",
+             "url": "lite:allow?url=https%3A%2F%2Fevil.example%2F"},
             self._store(),
             post_to_page=lambda js: None,
             open_tab=opened.append,
@@ -195,12 +228,34 @@ class GmMessagePermissionTests(unittest.TestCase):
     def test_open_accepts_https(self):
         opened: list[str] = []
         us.handle_gm_message(
-            {"__lite_gm": "open", "url": "https://example.com/x"},
+            {"__lite_gm": "open", "id": "known-script", "url": "https://example.com/x"},
             self._store(),
             post_to_page=lambda js: None,
             open_tab=opened.append,
         )
         self.assertEqual(opened, ["https://example.com/x"])
+
+    def test_open_without_script_id_is_rejected(self):
+        """v1.7.7：没有 id 就无法确定是哪个脚本，也就无法确认它有 GM_openInTab。"""
+        opened: list[str] = []
+        us.handle_gm_message(
+            {"__lite_gm": "open", "url": "https://example.com/x"},
+            self._store(),
+            post_to_page=lambda js: None,
+            open_tab=opened.append,
+        )
+        self.assertEqual(opened, [])
+
+    def test_open_rejected_when_script_lacks_grant(self):
+        opened: list[str] = []
+        store = _FakeStore(scripts={"locked": _FakeScript(grants=("GM_setValue",))})
+        us.handle_gm_message(
+            {"__lite_gm": "open", "id": "locked", "url": "https://example.com/x"},
+            store,
+            post_to_page=lambda js: None,
+            open_tab=opened.append,
+        )
+        self.assertEqual(opened, [])
 
     def test_value_requires_known_script(self):
         store = self._store()
@@ -269,10 +324,12 @@ class LiteAllowTests(unittest.TestCase):
 # 来源校验
 # --------------------------------------------------------------------------- #
 class MessageSourceTests(unittest.TestCase):
-    def _ok(self, current, source):
+    """v1.7.7：规范化 origin 比较（scheme + host + 生效端口）+ 导航竞态。"""
+
+    def _ok(self, current, source, origin=_UNSET):
         from litebrowser.wv2engine import WebView2Engine
 
-        engine = _FakeEngine(url=current)
+        engine = _FakeEngine(url=current, document_origin=origin)
         return WebView2Engine._message_source_ok(engine, _Args(source))
 
     def test_same_host_allowed(self):
@@ -288,10 +345,60 @@ class MessageSourceTests(unittest.TestCase):
         self.assertFalse(self._ok("https://example.com/", ""))
 
     def test_unknown_current_document_blocked(self):
+        # 文档 origin 未知（导航中 / 未初始化）→ fail-closed
         self.assertFalse(self._ok("", "https://example.com/"))
 
     def test_local_page_allowed(self):
         self.assertTrue(self._ok("file:///C:/tmp/page.html", "file:///C:/tmp/page.html"))
+
+    # -- v1.7.7 新增：端口与协议维度 ------------------------------------- #
+    def test_default_port_equivalents_allowed(self):
+        self.assertTrue(self._ok("https://example.com/", "https://example.com:443/x"))
+        self.assertTrue(self._ok("http://example.com/", "http://example.com:80/x"))
+
+    def test_cross_port_blocked(self):
+        self.assertFalse(self._ok("http://example.com/", "http://example.com:8080/x"))
+        self.assertFalse(self._ok("http://example.com:8080/", "http://example.com:9090/x"))
+
+    def test_same_port_number_different_scheme_blocked(self):
+        self.assertFalse(self._ok("https://example.com/", "http://example.com:443/"))
+
+    def test_ipv6_same_origin_allowed(self):
+        self.assertTrue(self._ok("http://[::1]:8080/a", "http://[::1]:8080/b"))
+
+    def test_ipv6_cross_port_blocked(self):
+        self.assertFalse(self._ok("http://[::1]:8080/", "http://[::1]:9090/"))
+
+    def test_opaque_source_blocked(self):
+        for bad in ("about:blank", "data:text/html,x", "blob:https://example.com/1", "javascript:al()"):
+            with self.subTest(source=bad):
+                self.assertFalse(self._ok("https://example.com/", bad))
+
+    def test_malformed_source_blocked(self):
+        self.assertFalse(self._ok("https://example.com/", "http://a.com:notaport/"))
+
+    def test_navigation_in_progress_blocks_everything(self):
+        # 模拟 _on_nav_starting 把基准清空后，旧页面的残留消息不能通过
+        from litebrowser.wv2engine import WebView2Engine
+
+        engine = _FakeEngine(url="https://example.com/", document_origin=None)
+        self.assertFalse(
+            WebView2Engine._message_source_ok(engine, _Args("https://example.com/"))
+        )
+
+    def test_document_origin_used_not_live_url(self):
+        """基准是锁定的文档 origin，而不是实时 current_url。"""
+        from litebrowser.origin import parse_origin
+        from litebrowser.wv2engine import WebView2Engine
+
+        # current_url 已被新页面改写，但文档 origin 仍是旧页面：必须拒绝
+        engine = _FakeEngine(url="https://new.example/", document_origin=parse_origin("https://old.example/"))
+        self.assertFalse(
+            WebView2Engine._message_source_ok(engine, _Args("https://new.example/"))
+        )
+        self.assertTrue(
+            WebView2Engine._message_source_ok(engine, _Args("https://old.example/"))
+        )
 
 
 if __name__ == "__main__":

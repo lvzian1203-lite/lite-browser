@@ -137,6 +137,11 @@ class Config(QObject):
         # 会话
         "session_tabs": [],
         "last_startup_seconds": 0.0,     # 上次启动耗时（诊断用）
+        # 更新检测（v1.7.7）
+        "update_check_auto": True,       # 启动时自动检查更新
+        "update_check_interval": "daily",  # startup | daily | weekly | manual
+        "update_include_prerelease": False,  # 是否把预发布版本也纳入检查
+        "update_last_check": 0.0,        # 上次检查的时间戳（自动节流用）
     }
 
     def __init__(self, parent: QObject | None = None) -> None:

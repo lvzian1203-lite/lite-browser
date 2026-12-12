@@ -103,6 +103,40 @@ def _open_vault() -> DataVault | None:
     if vault.initialize():
         return vault
 
+    # v1.7.7：DPAPI 不可用时不再静默把主密钥明文写盘，而是先问用户。
+    # 此时内存里已经有可用密钥（本次运行读写正常），只是还没落盘。
+    if vault.pending_plain_confirmation:
+        box = QMessageBox()
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle(APP_NAME)
+        box.setText(tr("无法用 Windows 凭据保护主密钥"))
+        box.setInformativeText(
+            tr(
+                "系统拒绝了 DPAPI（CryptProtectData）调用，主密钥无法像平常那样"
+                "绑定到当前 Windows 账户。\n\n"
+                "如果继续，主密钥会以**明文**写入 data/master.key，"
+                "同一台电脑上的其他程序或用户可以读取它，进而解密你的书签、"
+                "历史记录、下载记录与油猴数据。\n\n"
+                "选择「不保存」则本次运行照常浏览，但不会写入任何数据文件。"
+            )
+            + (f"\n\n（原因：{vault.degradation_reason}）" if vault.degradation_reason else "")
+        )
+        accept = box.addButton(tr("接受明文主密钥(&A)"), QMessageBox.AcceptRole)
+        skip = box.addButton(tr("不保存(&S)"), QMessageBox.RejectRole)
+        box.setDefaultButton(skip)          # 安全默认：回车不会接受明文
+        box.exec()
+        if box.clickedButton() is accept:
+            if vault.accept_plain_fallback():
+                log.warning("用户接受明文主密钥，已写入 %s", vault.key_path)
+                return vault
+        log.warning("用户不接受明文主密钥，本次运行不写任何数据文件")
+        QMessageBox.information(
+            None,
+            APP_NAME,
+            tr("本次运行不会保存书签、历史记录与下载记录。"),
+        )
+        return vault
+
     # 已有口令保护，需要用户输入
     from .dialogs import PasswordDialog
 

@@ -50,6 +50,8 @@ from .widgets import XPWindow
 
 from .i18n import is_english, tr, trf
 from .userscripts import TAMPERMONKEY_URL, handle_gm_message
+from .updater import REPO_URL, UpdateChecker, should_check_now
+from .updatedialog import UpdateDialog
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +99,9 @@ class MainWindow(XPWindow):
         self._was_maximized = False
         self._switching = False
         self._shortcut_actions: list[QAction] = []
+        #: 更新检查器（首次检查时创建，避免启动就有对象开销）
+        self._update_checker: Optional[UpdateChecker] = None
+        self._auto_update_running = False
 
         self.setWindowTitle(APP_NAME)
         if bool(self.config.get("native_frame")):
@@ -108,6 +113,8 @@ class MainWindow(XPWindow):
         self._install_download_handler()
         self._purge_history()
         self.apply_config()
+        # 启动 2.5 秒后再考虑自动检查：让首屏和内核初始化先跑完
+        QTimer.singleShot(2500, self._maybe_auto_update)
 
         self.bookmarks.changed.connect(self.rebuild_bookmark_bar)
         self.rebuild_bookmark_bar()
@@ -550,6 +557,15 @@ class MainWindow(XPWindow):
         self.act_faq.triggered.connect(lambda: self.open_help("faq"))
         self.act_feature_help = QAction(icons.icon("app", 16), tr("功能说明(F)..."), self)
         self.act_feature_help.triggered.connect(lambda: self.open_help("theme"))
+        # v1.7.7：更新相关三项
+        self.act_check_update = QAction(icons.icon("globe", 16), tr("检查更新(U)..."), self)
+        self.act_check_update.triggered.connect(lambda: self.check_updates(auto=False))
+        self.act_current_version = QAction(
+            icons.icon("info", 16), trf("当前版本 {0}", APP_VERSION), self
+        )
+        self.act_current_version.triggered.connect(self.show_version_info)
+        self.act_project_page = QAction(icons.icon("star", 16), tr("GitHub 项目主页(P)"), self)
+        self.act_project_page.triggered.connect(lambda: self.new_tab(REPO_URL))
         self.act_help = QAction(icons.icon("info", 16), trf('关于 {0}(A)', APP_NAME), self)
         self.act_help.triggered.connect(self.show_about)
         for action in (
@@ -558,6 +574,10 @@ class MainWindow(XPWindow):
             self.act_shortcuts,
             self.act_feature_help,
             self.act_faq,
+            None,
+            self.act_check_update,
+            self.act_current_version,
+            self.act_project_page,
             None,
             self.act_help,
         ):
@@ -618,11 +638,13 @@ class MainWindow(XPWindow):
                 return store.build_bootstrap() if store.count() else ""
 
             engine.userscript_bootstrap = bootstrap
-            engine.userscript_message_handler = lambda payload: handle_gm_message(
+            engine.userscript_message_handler = lambda payload, e=engine: handle_gm_message(
                 payload,
                 store,
-                post_to_page=lambda js, e=engine: e.run_js(js),
+                post_to_page=lambda js, en=e: en.run_js(js),
                 open_tab=lambda url: self.new_tab(url),
+                # v1.7.7：把当前页面 URL 交给宿主侧，用于 @connect 的 self 判定
+                page_url=e.current_url(),
             )
 
         engine.url_changed.connect(lambda url, e=engine: self._on_url_changed(e, url))
@@ -1626,6 +1648,79 @@ class MainWindow(XPWindow):
     def show_about(self) -> None:
         """设置 - 关于：显示作者信息。"""
         AboutDialog(self, engine_id=self.engine_id).exec()
+
+    # ------------------------------------------------------------------ #
+    # 更新检测（v1.7.7）
+    # ------------------------------------------------------------------ #
+    def _ensure_update_checker(self) -> UpdateChecker:
+        if self._update_checker is None:
+            self._update_checker = UpdateChecker(self)
+            self._update_checker.finished.connect(self._on_update_checked)
+            self._update_checker.failed.connect(self._on_update_failed)
+        return self._update_checker
+
+    def check_updates(self, auto: bool = False) -> None:
+        """检查更新。
+
+        :param auto: ``True`` 表示启动时的后台自动检查——失败只写状态栏，
+            不弹窗打扰用户。
+        """
+        checker = self._ensure_update_checker()
+        include_pre = bool(self.config.get("update_include_prerelease"))
+        self._auto_update_running = auto
+        if not checker.start(include_prerelease=include_pre):
+            self.lbl_status.setText(tr("正在检查更新…"))
+            return
+        self.config.set("update_last_check", time.time())
+        self.lbl_status.setText(tr("正在检查更新…"))
+
+    def _on_update_checked(self, result) -> None:
+        auto = self._auto_update_running
+        self._auto_update_running = False
+        if getattr(result, "update_available", False):
+            version = str(result.latest.version)
+            self.lbl_status.setText(trf("发现新版本 {0}", version))
+            UpdateDialog(result, self).exec()
+            return
+        current = str(result.current)
+        self.lbl_status.setText(trf("已是最新版本（{0}）", current))
+        if not auto:
+            QMessageBox.information(
+                self, APP_NAME, trf("当前已是最新版本（{0}）。", current)
+            )
+
+    def _on_update_failed(self, message: str) -> None:
+        auto = self._auto_update_running
+        self._auto_update_running = False
+        self.lbl_status.setText(trf("检查更新失败：{0}", message))
+        if not auto:
+            QMessageBox.warning(
+                self, APP_NAME, trf("检查更新失败：{0}", message)
+            )
+
+    def show_version_info(self) -> None:
+        QMessageBox.information(
+            self,
+            APP_NAME,
+            trf(
+                "当前版本：{0}\n\n更新来源：GitHub Releases\n{1}",
+                APP_VERSION,
+                REPO_URL,
+            ),
+        )
+
+    def _maybe_auto_update(self) -> None:
+        """启动后按设置决定要不要自动检查一次。"""
+        if not bool(self.config.get("update_check_auto")):
+            return
+        interval = str(self.config.get("update_check_interval") or "daily")
+        try:
+            last = float(self.config.get("update_last_check") or 0)
+        except (TypeError, ValueError):
+            last = 0.0
+        if not should_check_now(interval, last):
+            return
+        self.check_updates(auto=True)
 
     # ------------------------------------------------------------------ #
     # 下载 / 历史 / 无痕

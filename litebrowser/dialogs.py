@@ -301,6 +301,7 @@ class SettingsDialog(XPDialog):
         self.tabs.addTab(self._scroll_page(self._build_network()), tr("网络"))
         self.tabs.addTab(self._scroll_page(self._build_engine_env()), tr("内核与环境"))
         self.tabs.addTab(self._scroll_page(self._build_privacy()), tr("隐私与安全"))
+        self.tabs.addTab(self._scroll_page(self._build_update()), tr("更新"))
         self.tabs.addTab(AboutPanel(self.tabs, engine_id), tr("关于"))
         self.tabs.setCurrentIndex(max(0, min(initial_tab, self.tabs.count() - 1)))
         layout.addWidget(self.tabs, 1)
@@ -519,6 +520,59 @@ class SettingsDialog(XPDialog):
         self.btn_clear_cookies_now.clicked.connect(self._clear_cookies_now)
         self._refresh_crypto_label()
         QTimer.singleShot(0, self._refresh_data_label)
+        return page
+
+    def _build_update(self) -> QWidget:
+        """v1.7.7：更新检测设置页。"""
+        from .updater import REPO_URL
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+
+        source_box = QGroupBox(tr("更新来源"))
+        source_layout = QVBoxLayout(source_box)
+        source_label = QLabel(trf("只从固定仓库检查更新：\n{0}", REPO_URL))
+        source_label.setProperty("role", "hint")
+        source_label.setWordWrap(True)
+        source_layout.addWidget(source_label)
+        layout.addWidget(source_box)
+
+        check_box = QGroupBox(tr("自动检查"))
+        check_layout = QVBoxLayout(check_box)
+        self.check_update_auto = QCheckBox(tr("启动时自动检查更新"))
+        check_layout.addWidget(self.check_update_auto)
+
+        interval_row = QHBoxLayout()
+        interval_row.addWidget(QLabel(tr("检查频率(F)：")))
+        self.combo_update_interval = QComboBox()
+        self.combo_update_interval.addItem(tr("每次启动"), "startup")
+        self.combo_update_interval.addItem(tr("每天一次"), "daily")
+        self.combo_update_interval.addItem(tr("每周一次"), "weekly")
+        self.combo_update_interval.addItem(tr("仅手动检查"), "manual")
+        interval_row.addWidget(self.combo_update_interval)
+        interval_row.addStretch(1)
+        check_layout.addLayout(interval_row)
+
+        self.check_update_prerelease = QCheckBox(tr("同时检查预发布版本（beta / rc）"))
+        check_layout.addWidget(self.check_update_prerelease)
+
+        hint = QLabel(
+            tr(
+                "程序只会下载并校验安装包，不会自动安装，也不会请求管理员权限。\n"
+                "校验值取自发布说明里的 SHA-256；没有提供校验值的版本会被标记为“无法验证”。"
+            )
+        )
+        hint.setProperty("role", "hint")
+        hint.setWordWrap(True)
+        check_layout.addWidget(hint)
+        layout.addWidget(check_box)
+
+        action_row = QHBoxLayout()
+        action_row.addStretch(1)
+        layout.addLayout(action_row)
+        layout.addStretch(1)
         return page
 
     # -- Cookie / 缓存 ----------------------------------------------------- #
@@ -1468,6 +1522,16 @@ class SettingsDialog(XPDialog):
         keep_index = self.combo_keep.findData(int(self.config.get("history_keep_days") or 0))
         self.combo_keep.setCurrentIndex(max(0, keep_index))
 
+        # 更新设置
+        self.check_update_auto.setChecked(bool(self.config.get("update_check_auto")))
+        interval_index = self.combo_update_interval.findData(
+            str(self.config.get("update_check_interval") or "daily")
+        )
+        self.combo_update_interval.setCurrentIndex(max(0, interval_index))
+        self.check_update_prerelease.setChecked(
+            bool(self.config.get("update_include_prerelease"))
+        )
+
     def _connect_dirty(self) -> None:
         self.edit_home.textChanged.connect(self._mark_dirty)
         self.combo_search.currentIndexChanged.connect(self._mark_dirty)
@@ -1576,6 +1640,9 @@ class SettingsDialog(XPDialog):
             "block_malicious": self.check_block.isChecked(),
             "block_popups": self.check_block_popups.isChecked(),
             "flash_compat": self.check_flash.isChecked(),
+            "update_check_auto": self.check_update_auto.isChecked(),
+            "update_check_interval": self.combo_update_interval.currentData() or "daily",
+            "update_include_prerelease": self.check_update_prerelease.isChecked(),
         }
 
     def apply(self) -> None:

@@ -23,6 +23,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
+from urllib.parse import urlsplit
 
 from PySide6.QtCore import QObject, Signal
 
@@ -42,6 +43,69 @@ META_LINE = re.compile(r"^\s*//\s*@(\S+)\s*(.*)$", re.M)
 REQUIRE_LIMIT = 512 * 1024
 
 log = logging.getLogger(__name__)
+
+# --------------------------------------------------------------------------- #
+# 权限模型（v1.7.7）
+#
+# Tampermonkey 的语义：脚本能拿到哪些 ``GM_*`` 函数，完全由它声明的 ``@grant``
+# 决定；没写 ``@grant`` 或写了 ``@grant none`` 的脚本**不获得任何特权 API**。
+# v1.7.6 及更早版本把 ``@grant`` 解析出来却从没用于裁剪，等于所有脚本都拿到
+# 全量能力（含跨域请求），这是本次要修的第二个 P0。
+# --------------------------------------------------------------------------- #
+#: 可以通过 @grant 申请的特权 API（顺序即注入顺序，unsafeWindow 放最前）
+GRANTABLE_APIS: tuple[str, ...] = (
+    "unsafeWindow",
+    "GM_getValue",
+    "GM_setValue",
+    "GM_deleteValue",
+    "GM_listValues",
+    "GM_addStyle",
+    "GM_log",
+    "GM_setClipboard",
+    "GM_notification",
+    "GM_openInTab",
+    "GM_registerMenuCommand",
+    "GM_xmlhttpRequest",
+)
+#: 不涉及特权、始终注入的只读信息
+ALWAYS_APIS: tuple[str, ...] = ("GM_info",)
+#: 宿主侧能力 → 需要哪个 grant
+CAP_STORAGE = "storage"
+CAP_OPEN = "open"
+CAP_MENU = "menu"
+CAP_XHR = "xhr"
+_CAP_REQUIRES: dict[str, tuple[str, ...]] = {
+    CAP_STORAGE: ("GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues"),
+    CAP_OPEN: ("GM_openInTab",),
+    CAP_MENU: ("GM_registerMenuCommand",),
+    CAP_XHR: ("GM_xmlhttpRequest",),
+}
+_GRANT_LOOKUP = {name.lower(): name for name in GRANTABLE_APIS}
+
+
+def normalize_grants(raw: object) -> set[str]:
+    """把 ``@grant`` 的原始列表归一成受支持的能力集合。
+
+    * 空 / ``None`` → 空集合（无特权，只保留 ``GM_info``）；
+    * 出现 ``none``（大小写不敏感）→ 直接返回空集合，覆盖其它取值；
+    * 不认识的 grant 名忽略（并记 debug 日志），不会当作"全部允许"。
+    """
+    if not raw:
+        return set()
+    items = raw if isinstance(raw, (list, tuple, set)) else [raw]
+    resolved: set[str] = set()
+    for item in items:
+        name = str(item or "").strip()
+        if not name:
+            continue
+        if name.lower() == "none":
+            return set()
+        canonical = _GRANT_LOOKUP.get(name.lower())
+        if canonical:
+            resolved.add(canonical)
+        else:
+            log.debug("忽略不支持的 @grant：%s", name)
+    return resolved
 
 
 # --------------------------------------------------------------------------- #
@@ -94,6 +158,7 @@ class UserScript:
     excludes: list[str] = field(default_factory=list)
     run_at: str = "document-end"
     grants: list[str] = field(default_factory=list)
+    connects: list[str] = field(default_factory=list)
     requires: list[str] = field(default_factory=list)
     source: str = ""
     path: Optional[Path] = None
@@ -104,6 +169,28 @@ class UserScript:
     @property
     def display_name(self) -> str:
         return self.name or self.id
+
+    @property
+    def grants_effective(self) -> set[str]:
+        """实际生效的特权 API 集合（``@grant none`` / 未声明 → 空）。"""
+        return normalize_grants(self.grants)
+
+    @property
+    def api_names(self) -> list[str]:
+        """注入到脚本作用域的参数名列表（``GM_info`` 恒定在首位）。"""
+        granted = self.grants_effective
+        names = list(ALWAYS_APIS)
+        names.extend(api for api in GRANTABLE_APIS if api in granted)
+        return names
+
+    def has_grant(self, *apis: str) -> bool:
+        """是否拥有其中任意一个 grant。"""
+        granted = self.grants_effective
+        return any(api in granted for api in apis)
+
+    def has_capability(self, capability: str) -> bool:
+        """按宿主侧能力名判断（``storage`` / ``open`` / ``menu`` / ``xhr``）。"""
+        return self.has_grant(*_CAP_REQUIRES.get(capability, ()))
 
     @property
     def patterns(self) -> list[str]:
@@ -185,12 +272,67 @@ def parse_userscript(text: str, fallback_name: str = "userscript") -> UserScript
         excludes=list(metadata.get("exclude", [])),
         run_at=(first("run-at", "document-end") or "document-end").lower(),
         grants=list(metadata.get("grant", [])),
+        connects=list(metadata.get("connect", [])),
         requires=list(metadata.get("require", [])),
         source=text,
     )
-    if not script.matches and not script.includes:
-        script.matches = ["*://*/*"]
+    # v1.7.7：没有 @match / @include 的脚本**不会运行**。
+    # 旧版本会在这里兜底成 ``*://*/*``，等于让一个"忘了写范围"的脚本在
+    # 所有网站上执行——这与 Tampermonkey 的语义相反，也放大了误装风险。
     return script
+
+
+def _host_of(url: str) -> str:
+    """取 URL 的 hostname（小写）；无法解析时返回空串。"""
+    try:
+        return (urlsplit(url or "").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def connect_allowed(script: UserScript, url: str, page_url: str = "") -> bool:
+    """``@connect`` 白名单判定：脚本能否访问 ``url``。
+
+    语义对齐 Tampermonkey：
+
+    * 列出 ``*`` → 允许任何 host；
+    * 列出 ``self`` → 允许脚本当前运行页面所在的 host；
+    * 列出 ``*.example.com`` → 允许 ``example.com`` 及其子域；
+    * 列出 ``example.com`` / ``example.com:8080`` → 精确匹配 host（端口忽略，
+      端口层面的限制由 safefetch 的公网校验负责）；
+    * **没有写 ``@connect``** → 只允许页面自身 host（默认拒绝跨站）。
+
+    注意：本函数只管"目标是否在白名单"，channel 级的 SSRF 防护（拒绝
+    ``file:``、内网地址、云元数据）仍由 :mod:`litebrowser.safefetch` 负责，
+    两者是并联关系，缺一不可。
+    """
+    host = _host_of(url)
+    if not host:
+        return False
+    page_host = _host_of(page_url)
+
+    rules = [str(item or "").strip().lower() for item in (script.connects or [])]
+    rules = [item for item in rules if item]
+    if not rules:
+        return bool(page_host) and host == page_host
+
+    for rule in rules:
+        if rule == "*":
+            return True
+        if rule == "self":
+            if page_host and host == page_host:
+                return True
+            continue
+        if rule.startswith("*."):
+            suffix = rule[2:]
+            if suffix and (host == suffix or host.endswith("." + suffix)):
+                return True
+            continue
+        # 允许 "example.com:8080" / "example.com/path" 这类写法，只取 host 部分
+        rule_host = rule.split("/", 1)[0].split(":", 1)[0]
+        if rule_host and host == rule_host:
+            return True
+    return False
 
 
 class UserScriptStore(QObject):
@@ -443,6 +585,11 @@ class UserScriptStore(QObject):
                     "code": script.source,
                     "requires": requires,
                     "seed": self.values_for(script.id),
+                    # v1.7.7：把该脚本**实际生效**的 grant 集合下发到页面，
+                    # 由 runBlock 按它裁剪 new Function 的参数表。
+                    # 这不是"提示"，而是硬约束：没授权的名字根本不会成为
+                    # 脚本作用域里的变量，调用它只会得到 ReferenceError。
+                    "grants": sorted(script.grants_effective),
                 }
             )
 
@@ -575,7 +722,8 @@ _BOOTSTRAP_JS = r"""
       } catch (e) {}
     };
     gm.GM_openInTab = function (url, options) {
-      HOST.send({ __lite_gm: 'open', url: String(url), background: !!(options && options.active === false) });
+      // v1.7.7：必须带上 id，宿主才能按该脚本的 @grant 判定它有没有这个权限
+      HOST.send({ __lite_gm: 'open', id: id, url: String(url), background: !!(options && options.active === false) });
       return { close: function () {} };
     };
     gm.GM_registerMenuCommand = function (name, fn) {
@@ -643,9 +791,18 @@ _BOOTSTRAP_JS = r"""
   function runBlock(block) {
     var gm;
     try { gm = makeGM(block); } catch (e) { console.error('[lite browser] 初始化失败', e); return; }
-    var names = ['GM_info', 'unsafeWindow', 'GM_getValue', 'GM_setValue', 'GM_deleteValue',
-                 'GM_listValues', 'GM_addStyle', 'GM_log', 'GM_setClipboard', 'GM_notification',
-                 'GM_openInTab', 'GM_registerMenuCommand', 'GM_xmlhttpRequest'];
+    // v1.7.7：按 @grant 裁剪注入参数。
+    // GM_info 恒定可用（只读元信息）；其余 API 只有脚本显式 @grant 才会
+    // 成为它的作用域变量，未授权时调用只会得到 ReferenceError。
+    var ALL = ['unsafeWindow', 'GM_getValue', 'GM_setValue', 'GM_deleteValue',
+               'GM_listValues', 'GM_addStyle', 'GM_log', 'GM_setClipboard',
+               'GM_notification', 'GM_openInTab', 'GM_registerMenuCommand',
+               'GM_xmlhttpRequest'];
+    var granted = block.grants || [];
+    var names = ['GM_info'];
+    for (var g = 0; g < ALL.length; g++) {
+      if (granted.indexOf(ALL[g]) >= 0) { names.push(ALL[g]); }
+    }
     var args = names.map(function (n) { return gm[n]; });
     try {
       var body = '';
@@ -688,29 +845,42 @@ def handle_gm_message(
     store: UserScriptStore,
     post_to_page: Callable[[str], None],
     open_tab: Optional[Callable[[str], None]] = None,
+    page_url: str = "",
 ) -> bool:
     """处理页面发来的 GM 请求，返回是否已处理。
 
-    **安全须知（v1.7.6）**：网页能直接调用本函数（``chrome.webview.postMessage``），
-    所以每条分支都必须自己把好关：
+    **安全须知**：网页能直接调用本函数（``chrome.webview.postMessage``），
+    所以每条分支都必须自己把好关。
 
-    * ``value`` / ``menu`` 只允许操作**已安装脚本**的存储（``store.at(id)`` 命中才行），
-      否则任意页面都能往别人的脚本数据里塞脏值；
-    * ``open`` 只允许 http/https，挡掉 ``file:`` / ``lite:`` / ``javascript:`` 等能
-      操纵本程序自身界面的 scheme；
+    v1.7.6 起：
+
+    * ``value`` / ``menu`` 只允许操作**已安装脚本**的存储（``store.at(id)`` 命中才行）；
+    * ``open`` 只允许 http/https；
     * ``xhr`` 交给 :func:`_perform_request`，由 safefetch 做 SSRF 校验。
+
+    v1.7.7 起再加一层——**按该脚本声明的 ``@grant`` 做二次鉴权**：
+
+    * 没声明 ``GM_xmlhttpRequest`` 的脚本，即使伪造 ``xhr`` 消息也会被丢弃；
+    * ``open`` / ``menu`` / ``value`` 同理，分别要求 ``GM_openInTab`` /
+      ``GM_registerMenuCommand`` / 任意一个存储类 grant；
+    * ``xhr`` 额外要求目标命中脚本的 ``@connect`` 白名单（未写则只允许页面自身 host）。
+
+    页面侧的 ``runBlock`` 已经不把这些函数放进脚本作用域了，这里是**纵深防御**：
+    防止页面绕过注入层、直接构造消息骗宿主。
     """
     op = payload.get("__lite_gm")
     if not op:
         return False
 
-    # 统一取一次脚本 ID，下面各分支都要求它是"真实安装过的脚本"
     script_id = str(payload.get("id") or "")
-    known_script = bool(script_id) and store.at(script_id) is not None
+    script = store.at(script_id) if script_id else None
+
+    def allowed(capability: str) -> bool:
+        return script is not None and script.has_capability(capability)
 
     if op == "value":
-        if not known_script:
-            log.debug("忽略来源不明的 GM_setValue：id=%s", script_id)
+        if not allowed(CAP_STORAGE):
+            log.debug("拒绝未授权的 GM 存储操作：id=%s", script_id)
             return True
         key = str(payload.get("key") or "")
         if payload.get("remove"):
@@ -720,6 +890,9 @@ def handle_gm_message(
         return True
 
     if op == "open":
+        if not allowed(CAP_OPEN):
+            log.debug("拒绝未授权的 GM_openInTab：id=%s", script_id)
+            return True
         url = str(payload.get("url") or "").strip()
         if not url or open_tab is None:
             return True
@@ -730,8 +903,8 @@ def handle_gm_message(
         return True
 
     if op == "menu":
-        if not known_script:
-            log.debug("忽略来源不明的 GM_registerMenuCommand：id=%s", script_id)
+        if not allowed(CAP_MENU):
+            log.debug("拒绝未授权的 GM_registerMenuCommand：id=%s", script_id)
             return True
         store.menu_commands.setdefault(script_id, []).append(
             (str(payload.get("name") or "菜单命令"), str(payload.get("commandId") or ""))
@@ -739,12 +912,22 @@ def handle_gm_message(
         return True
 
     if op == "xhr":
+        if not allowed(CAP_XHR):
+            log.debug("拒绝未授权的 GM_xmlhttpRequest：id=%s", script_id)
+            return True
         request_id = str(payload.get("requestId") or "")
         details = payload.get("details") or {}
-        log.debug("GM 跨域请求 %s：%s %s", request_id, details.get("method"), details.get("url"))
+        target_url = str(details.get("url") or "")
+        if script is not None and not connect_allowed(script, target_url, page_url):
+            log.warning(
+                "GM 跨域请求被 @connect 白名单拒绝：id=%s url=%s", script_id, target_url
+            )
+            _post_failure(post_to_page, request_id, target_url, "@connect 白名单不允许该目标")
+            return True
+        log.debug("GM 跨域请求 %s：%s %s", request_id, details.get("method"), target_url)
 
         def worker() -> None:
-            result = _perform_request(details)
+            result = _perform_request(details, script=script, page_url=page_url)
             log.debug("GM 请求完成 %s：status=%s bytes=%s", request_id,
                       result.get("status"), len(result.get("body") or ""))
             js = (
@@ -766,15 +949,33 @@ def handle_gm_message(
     return False
 
 
-def _perform_request(details: dict) -> dict:
+def _post_failure(post_to_page: Callable[[str], None], request_id: str,
+                  url: str, reason: str) -> None:
+    """把"请求被拒"作为一次失败回调送回页面，让脚本的 onerror 能收到。"""
+    result = {"ok": False, "status": 0, "statusText": reason, "body": "", "url": url}
+    js = (
+        "window.__lbGmResult && window.__lbGmResult(%s, %s);"
+        % (json.dumps(request_id), json.dumps(result, ensure_ascii=False))
+    )
+    try:
+        post_to_page(js)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("GM 回传页面失败：%r", exc)
+
+
+def _perform_request(details: dict, *, script: Optional[UserScript] = None,
+                     page_url: str = "") -> dict:
     """代表用户脚本发起 HTTP 请求（不受同源策略限制）。
 
-    **安全须知（v1.7.6）**：本函数由网页侧消息触发，因此绝不能使用裸
+    **安全须知**：本函数由网页侧消息触发，因此绝不能使用裸
     ``urllib.request.urlopen``——那会顺着 ``FileHandler`` 读到 ``file://``
     本地文件，并让任意网页把本程序当成内网探针。这里统一走
     :func:`litebrowser.safefetch.request`：scheme 白名单（仅 http/https）、
     全部解析地址必须是公网、TCP 钉住已校验 IP、逐跳重新校验、体积上限，
     与 Ruffle 代理共用同一套 SSRF 防护。
+
+    v1.7.7：额外叠加 **``@connect`` 白名单**，并且对**每一次重定向**重新判定，
+    避免"首跳在名单内、第二跳跳去别处"的绕过。
     """
     url = str(details.get("url") or "")
     method = str(details.get("method") or "GET").upper()
@@ -790,6 +991,11 @@ def _perform_request(details: dict) -> dict:
     if not any(k.lower() == "user-agent" for k in extra):
         extra["User-Agent"] = USERSCRIPT_UA
 
+    def _hop_check(hop_url: str) -> None:
+        """每一跳（含重定向后的新目标）都要过 @connect 白名单。"""
+        if script is not None and not connect_allowed(script, hop_url, page_url):
+            raise safefetch.FetchError(f"@connect 白名单不允许访问 {hop_url}")
+
     try:
         result = safefetch.request(
             url,
@@ -798,6 +1004,7 @@ def _perform_request(details: dict) -> dict:
             body=body,
             max_bytes=REQUIRE_LIMIT * 8,
             timeout=timeout,
+            on_hop=_hop_check,
         )
         raw = result.body
         charset = ""

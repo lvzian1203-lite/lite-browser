@@ -13,12 +13,12 @@ import os
 import sys
 from pathlib import Path
 from typing import Callable, Optional
-from urllib.parse import urlsplit
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QWidget
 
+from . import origin as origin_mod
 from .config import data_dir, resource_path
 from .engine import (
     ENGINE_WEBVIEW2,
@@ -475,6 +475,8 @@ class WebView2Engine(BrowserEngine):
         self._url = ""
         self._load_ok = True
         self._find_js_callback: Optional[Callable] = None
+        #: 当前文档的规范化 origin（None = 未知/导航中，此时拒绝所有 web message）
+        self._document_origin: Optional[origin_mod.Origin] = None
         #: 主窗口注入：处理快捷键，返回 True 表示已处理
         self.accelerator_handler: Optional[Callable[[int, bool, bool, bool], bool]] = None
 
@@ -915,6 +917,12 @@ class WebView2Engine(BrowserEngine):
             return
         self._internal_page = False
 
+        # 0.1) 导航已经开始：旧文档的 origin 立即失效。
+        # 从这一刻到新文档 ContentLoading，任何 web message 都会因为
+        # _document_origin 为 None 而被拒绝（fail-closed），避免出现
+        # "旧页面还活着、新页面的脚本已经开始发包" 这种竞态窗口。
+        self._document_origin = None
+
         # 0.5) 新的文档开始加载：轮换 Ruffle 会话 token（旧 token 立即失效）
         if not uri.lower().startswith(("lite:", "about:", "data:")):
             try:
@@ -973,6 +981,10 @@ class WebView2Engine(BrowserEngine):
 
     def _on_content_loading(self, sender, args) -> None:
         self.load_progress.emit(50)
+        # 新文档已确定：锁定它的 origin，作为后续 web message 的来源基准。
+        # 放在这里（而不是 _on_source_changed）是因为错误页/警告页会提前
+        # return，但它们的 file:// 文档同样需要被登记，才能响应 hover/adpick。
+        self._document_origin = origin_mod.parse_origin(self.current_url())
         # 新文档开始加载：这是注入屏蔽规则的最早时机
         self._inject_page_helpers()
 
@@ -1261,6 +1273,8 @@ class WebView2Engine(BrowserEngine):
             return
         url = self.current_url()
         self._url = url
+        # 跳转/重定向后文档 origin 可能变化，这里同步一次基准
+        self._document_origin = origin_mod.parse_origin(url)
         self.url_changed.emit(url)
 
     def _on_title_changed(self, sender, args) -> None:
@@ -1289,12 +1303,23 @@ class WebView2Engine(BrowserEngine):
             self.new_window_requested.emit(url)
 
     def _message_source_ok(self, args) -> bool:
-        """判断一条 web message 是否来自本标签页**自身的文档**。
+        """判断一条 web message 是否来自本标签页**当前文档**的 origin。
 
         ``chrome.webview.postMessage`` 对任何被加载的文档都可用（包括你正在
         浏览的任意网站、以及页面里的跨源 iframe），WebView2 把"校验来源"这件
         事完全交给宿主。v1.7.5 及更早版本没有校验，等于把 GM API（含跨域请求
-        与 ``file:`` 读取）开放给全互联网；v1.7.6 起按来源 origin 放行。
+        与 ``file:`` 读取）开放给全互联网。
+
+        v1.7.7 起改为**规范化 origin 比较**（见 :mod:`litebrowser.origin`）：
+
+        * 比较 scheme + hostname + **生效端口**，``https://a.com`` 与
+          ``https://a.com:443`` 视为同源，而 ``http://a.com:8080`` 与
+          ``http://a.com`` 不同源；
+        * IPv6 字面量、大小写、默认端口都由 :func:`origin.parse_origin` 归一；
+        * 基准是 ``self._document_origin``（文档加载时锁定），而不是实时
+          ``current_url()``，这样导航过程中不会出现"新页面已发消息、基准还停在
+          旧页面"的竞态；
+        * 导航一开始就把基准清空，新文档 ContentLoading 之前的所有消息一律拒绝。
         """
         try:
             source = str(getattr(args, "Source", "") or "")
@@ -1302,21 +1327,19 @@ class WebView2Engine(BrowserEngine):
             return False
         if not source:
             return False
-        current = str(self.current_url() or "")
-        try:
-            src = urlsplit(source)
-            cur = urlsplit(current)
-        except ValueError:
+
+        src = origin_mod.parse_origin(source)
+        if src is None:
+            log.warning("丢弃 web message：来源无法解析为可信 origin（%s）", source)
             return False
-        src_scheme, src_host = (src.scheme or "").lower(), (src.hostname or "").lower()
-        cur_scheme, cur_host = (cur.scheme or "").lower(), (cur.hostname or "").lower()
-        # 当前文档尚未确定（about:blank / 正在导航）：无法比对，一律拒绝
-        if not cur_scheme:
-            log.debug("丢弃 web message：当前文档未确定（source=%s）", source)
+
+        expected = self._document_origin
+        if expected is None:
+            log.debug("丢弃 web message：当前文档 origin 未知（导航中或未初始化）")
             return False
-        if src_scheme != cur_scheme or src_host != cur_host:
+        if src != expected:
             log.warning(
-                "丢弃跨源 web message：source=%s 当前=%s", source, current
+                "丢弃跨源 web message：source=%s 当前文档=%s", src, expected
             )
             return False
         return True
@@ -1335,8 +1358,13 @@ class WebView2Engine(BrowserEngine):
         # 来源校验必须放在解析之后、任何特权动作之前
         if not self._message_source_ok(args):
             return
-        # 用户脚本（油猴）发来的 GM 请求：交给宿主处理
+        # 用户脚本（油猴）发来的 GM 请求：交给宿主处理。
+        # 额外要求当前文档是 http/https —— file:// 内部页（错误页/警告页）
+        # 只需要 hover/adpick 这类无特权消息，不该能调用 GM API。
         if data.get("__lite_gm"):
+            if not origin_mod.is_web_origin(self._document_origin):
+                log.warning("拒绝本地文档发起的 GM 请求（origin=%s）", self._document_origin)
+                return
             handler = getattr(self, "userscript_message_handler", None)
             if callable(handler):
                 try:

@@ -17,7 +17,7 @@
 还内置了 **Ruffle**（开源 Flash 运行时，无广告），Flash 小游戏网站可以直接游玩；
 以及**手动标记屏蔽网页广告**与**自动拦截弹窗**。
 
-> 作者：**lvzian**　版本：**1.7.6**　许可证：**MIT**　界面语言：**中文（简体）/ English**
+> 作者：**lvzian**　版本：**1.7.7**　许可证：**MIT**　界面语言：**中文（简体）/ English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -256,7 +256,7 @@ liulanqi/
 │  ├─ slim_dist.py          打包后按依赖关系精简体积
 │  └─ version_info.txt      exe 版本信息（公司名 lvzian）
 ├─ assets/  docs/           图标资源 / 截图与解码自检页
-├─ tests/                   单元测试（149 个用例，仅依赖标准库 unittest）
+├─ tests/                   单元测试（503 个用例，仅依赖标准库 unittest）
 ├─ .github/workflows/       GitHub Actions：windows 上跑 pytest + ruff
 ├─ dist/lite browser/       【已打包好的 exe】双击 lite browser.exe 即可运行
 ├─ run.bat                  源码方式启动
@@ -331,9 +331,11 @@ python -m unittest discover -s tests -t .      rem 运行全部单元测试
 python -m unittest tests.test_safefetch -v     rem 只跑某一个模块
 ```
 
-共 **149 个用例**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、体积与类型限制）、
-Ruffle 会话 token、可疑网址判定的误报/漏报统计、广告屏蔽规则与注入脚本、
-AES-256-GCM 加解密与失败路径、历史记录 / 下载管理 / 配置 / 地址栏输入归一化。
+共 **503 个用例 / 289 个子测试**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、
+体积与类型限制）、Ruffle 会话 token、可疑网址判定的误报/漏报统计、广告屏蔽规则与注入脚本、
+AES-256-GCM 加解密与失败路径、历史记录 / 下载管理 / 配置 / 地址栏输入归一化、
+**origin 规范化、用户脚本 @grant / @connect 权限、DataVault 降级、
+更新版本比较与下载校验、双引擎集成、下载中断 / 崩溃 / 标签恢复**。
 
 仓库还带有 GitHub Actions 工作流（`.github/workflows/tests.yml`）：
 在 **windows-latest + Python 3.13** 上执行 `ruff check litebrowser tests` 与
@@ -415,7 +417,7 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 ## 九、关于
 
 - 名称：**lite browser**
-- 版本：**1.7.6**
+- 版本：**1.7.7**
 - 作者：**lvzian**
 - 界面风格：Windows XP (Luna) / 98 / 7 / 8.1 / 10（可切换，支持深色模式与自定义边框色）
 - 版权：Copyright (C) 2026 lvzian
@@ -432,10 +434,193 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 
 安装程序会在解包前检查系统版本，不满足时直接说明原因并退出，不会让你装完才发现打不开；`lite browser.exe --env-report` 生成的诊断报告里也有一行「系统支持」。
 
-## 十、更新记录
+## 十、检查更新
+
+从 **v1.7.7** 起内置更新检测。它只做三件事——**查询、比较、下载校验**，
+**不会**自动安装，也**不会**请求管理员权限。
+
+### 更新源
+
+固定为 <https://github.com/lvzian1203-lite/lite-browser/releases>，通过 GitHub
+Releases API 读取。**不接受任何外部注入的更新地址**，也不跟随白名单外的重定向。
+
+### 怎么用
+
+* 「帮助 → 检查更新」手动检查；
+* 「设置 → 更新」可开启「启动时自动检查更新」，并选择频率
+  （每次启动 / 每天一次 / 每周一次 / 仅手动检查）；
+* 勾选「同时检查预发布版本」后，beta / rc 也会参与比较。
+
+### 版本比较
+
+按 SemVer：`1.7.9 < 1.7.10`，`1.7.7-beta.2 < 1.7.7-rc.1 < 1.7.7`。
+
+### 下载与校验
+
+1. 按资产名筛选（`*-setup.exe` 优先，其次 `*-portable.zip`）；
+2. 只允许 HTTPS，且只允许 GitHub 的发布域名；
+3. 下载到系统临时目录 `lite-browser-update`，**边写边算 SHA-256**；
+4. 与**发布说明里写的 SHA-256** 比对：
+
+| 情形 | 处理 |
+| --- | --- |
+| 一致 | 保留文件，界面显示「校验通过」 |
+| 不一致 | **立即删除文件**并报错 |
+| 发布说明没写 | 文件保留，但明确标记「无法验证」，不会假装通过 |
+
+最后一步是「打开所在文件夹」——剩下的交给用户自己，程序不代劳。
+
+### 隐私
+
+自动检查会在启动约 2.5 秒后访问一次 GitHub API（约 2 KB 的 JSON），
+请求头只带产品名和版本号，**不发送任何本机数据**。
+不想联网可以在「设置 → 更新」里改成「仅手动检查」。
+
+---
+
+## 十一、用户脚本权限
+
+从 **v1.7.7** 起，`@grant` 才真正决定脚本能拿到什么。
+
+### 权限模型
+
+| `@grant` 声明 | 脚本能拿到的 GM API |
+| --- | --- |
+| 未声明 / `@grant none` | **只有 `GM_info`**（只读元信息） |
+| `@grant GM_setValue` | `GM_info` + `GM_setValue` |
+| `@grant unsafeWindow` | `GM_info` + `unsafeWindow` |
+
+未授权的 API **不会出现在脚本作用域里**——调用它得到的是 `ReferenceError`，
+不是静默失败，也不是弹个提示。
+
+宿主侧还会**再判一次**：即使页面绕过注入层直接构造消息，没有对应 grant 的请求
+同样会被丢弃。
+
+### 跨域白名单 `@connect`
+
+`GM_xmlhttpRequest` 除了要 `@grant GM_xmlhttpRequest`，目标还必须命中 `@connect`：
+
+| `@connect` 声明 | 允许访问 |
+| --- | --- |
+| 未声明 | **只允许脚本运行页面自身所在的网站** |
+| `*` | 任意域名 |
+| `self` | 当前页面域名 |
+| `*.example.com` | `example.com` 及其子域 |
+| `api.github.com` | 精确匹配 |
+
+**每一次重定向都会重新检查**：首跳在白名单内、第二跳跳到别处，一样会被中止。
+`@connect` 与 safefetch 的 SSRF 校验是**并联**的，任一不过都拒绝。
+
+### 运行范围
+
+没有 `@match` / `@include` 的脚本**不会运行**。旧版本会把它兜底成「全站运行」，
+v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
+
+### 从旧版本迁移
+
+如果之前装的脚本没写 `@grant`，升级后它会**失去全部 GM 能力**（页面操作照旧）。
+补上需要的那几行即可：
+
+```javascript
+// ==UserScript==
+// @name         我的脚本
+// @match        https://example.com/*
+// @grant        GM_setValue
+// @grant        GM_xmlhttpRequest
+// @connect      api.example.com
+// ==/UserScript==
+```
+
+安装确认框会显示**实际生效**的权限列表和可访问域名，
+`@grant none` 的脚本会明确写着「拿不到任何 GM 权限」。
+
+---
+
+## 十二、安全模型
+
+本程序是本地桌面浏览器，安全边界按「能接触到什么」划分。
+
+### 信任边界
+
+| 组件 | 信任级别 | 说明 |
+| --- | --- | --- |
+| 网页内容 | **不可信** | 你访问的站点、它的 iframe、页面里的第三方脚本 |
+| 用户脚本 | **受限信任** | 只在 `@match` 范围内运行，能力由 `@grant` 决定 |
+| 程序自身 | 可信 | 安装目录内的可执行文件与资源 |
+| 更新包 | **先验证后信任** | 必须命中 SHA-256 清单才算完整 |
+
+### 已实现的防护
+
+* **渲染隔离**：页面在 Chromium 沙箱内运行，宿主不向页面暴露文件系统 API；
+* **消息桥来源校验**：`chrome.webview.postMessage` 按 scheme + host + **生效端口**
+  比对当前文档 origin，跨源（含跨源 iframe、`about:`/`data:`/`blob:`）一律丢弃；
+* **导航期间 fail-closed**：导航一开始旧 origin 立即作废，新文档加载完成前拒绝所有消息；
+* **跨域请求双层防护**：`@connect` 白名单 + safefetch 的 SSRF 校验
+  （拒绝 `file:`、内网地址、云元数据、非公网解析结果；TCP 钉住已校验 IP，防 DNS 重绑定）；
+* **数据落地加密**：书签 / 历史 / 下载记录 / GM 数据用 AES-256-GCM，
+  主密钥由 DPAPI 保护；DPAPI 不可用时**不会静默写明文**，而是询问用户；
+* **读不出来的数据不会被覆盖**：解密失败的文件会被标记，后续保存直接拒绝；
+* **更新包校验**：SHA-256 比对失败即删除，不执行、不提权。
+
+### 已知限制（诚实说明）
+
+1. **没有进程级隔离**：程序以你的用户身份运行，能读你账户能读的文件。
+   它不会主动去读，但如果程序本身被替换，这些防护都无从谈起；
+2. **用户脚本能力很强**：`@grant` 是「按声明授权」，不是「能力沙箱」。
+   装了来源不明的脚本，等于把页面控制权交给它；
+3. **`unsafeWindow` 是真实逃逸**：授权后脚本能直接操作页面全局对象；
+4. **不防御同账户的恶意程序**：`master.key` 由 DPAPI 保护，
+   但同账户进程仍可调用 DPAPI 解密；
+5. **没有代码签名**：发布包用 SHA-256 而非数字签名，
+   校验值来自 GitHub Release 正文——发布者账号的可信度就是上限。
+
+### 报告问题
+
+安全问题请开 issue：<https://github.com/lvzian1203-lite/lite-browser/issues>
+
+---
+
+## 十三、更新记录
 
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
+
+### 1.7.7
+
+**1. 新增 GitHub Releases 更新检测**
+
+* 「帮助 → 检查更新」「设置 → 更新」；更新源固定为官方仓库，SemVer 比较，
+  可选是否纳入预发布版本；
+* 下载后按**发布说明里的 SHA-256** 校验，不一致立即删除；
+  **不自动安装、不请求管理员权限**；
+* 启动自动检查默认开启（每天一次），可在设置里改成「仅手动」；
+* 详细说明见上面「十、检查更新」。
+
+**2. 安全修复：WebMessage 来源校验（高危）**
+
+* 改为**规范化 origin 比较**：scheme + host + **生效端口**，跨端口 / 跨协议伪装失效；
+* `about:` / `data:` / `blob:` 等 opaque origin 一律拒绝；
+* 基准从「实时 URL」改为「文档加载时锁定的 origin」，导航期间 fail-closed。
+
+**3. 安全修复：用户脚本权限（高危）**
+
+* `@grant` 真正裁剪注入参数，未授权 API 调用得到 `ReferenceError`；
+* 新增 `@connect` 白名单，**每次重定向都重新检查**；
+* 没有 `@match` / `@include` 的脚本不再默认全站运行；
+* 宿主侧按 grant 二次鉴权（纵深防御）；
+* 详细说明见上面「十一、用户脚本权限」。
+
+**4. 安全修复：DataVault 明文降级（高危）**
+
+* DPAPI 失败不再静默把主密钥明文写盘，改为询问用户（默认按钮是「不保存」）；
+* `write_text()` 返回是否成功，不再静默失败；
+* **解密失败的数据文件禁止被覆盖**，避免「读空 → 存空」造成的数据丢失。
+
+**5. 测试**
+
+新增 161 个用例（累计 **503 个用例 / 289 个子测试**），覆盖 origin 规范化、
+GM 权限与 `@connect`、DataVault 降级、更新版本比较与下载校验、双引擎集成、
+下载中断 / 渲染进程崩溃 / 标签恢复。
 
 ### 1.7.6
 
@@ -925,7 +1110,7 @@ v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪�
 
 ---
 
-## 十一、使用的开源项目
+## 十四、使用的开源项目
 
 本项目建立在以下开源项目之上，感谢作者与社区的无私付出：
 
@@ -951,14 +1136,14 @@ v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪�
 * 本项目自身采用 **MIT 许可证**发布（见 [LICENSE](LICENSE)），
   与上述依赖的许可证相互兼容。
 
-## 十二、免责声明
+## 十五、免责声明
 
 * 本项目仅供学习与个人使用，请遵守当地法律法规与所访问网站的服务条款；
 * 内置的广告屏蔽为**用户手动标记**机制，不提供在线规则订阅，也不针对特定网站；
 * Flash 兼容依赖第三方开源模拟器 Ruffle，其兼容性由该项目决定，
   本项目不对具体 Flash 内容的可用性作任何保证。
 
-## 十三、许可证
+## 十六、许可证
 
 本项目采用 **MIT 许可证**发布：
 
@@ -1009,7 +1194,7 @@ Rendering is handled by two Chromium engines, chosen automatically:
 A built-in **Ruffle** runtime (the open-source Flash player, with no ads) lets Flash game sites run
 directly, and the browser also offers **manual marking of web ads** for blocking plus **automatic popup blocking**.
 
-> Author: **lvzian**　Version: **1.7.6**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
+> Author: **lvzian**　Version: **1.7.7**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -1399,7 +1584,7 @@ Delete the `%APPDATA%\LiteBrowser` folder and start the program again.
 ## 9. About
 
 - Name: **lite browser**
-- Version: **1.7.6**
+- Version: **1.7.7**
 - Author: **lvzian**
 - Interface styles: Windows XP (Luna) / 98 / 7 / 8.1 / 10 (switchable, with dark mode and a custom border colour)
 - Copyright: Copyright (C) 2026 lvzian
@@ -1422,10 +1607,214 @@ The same information is available inside the program under "Settings → About l
 
 The installer checks the OS version before extracting and explains the problem instead of leaving you with an install that cannot start; the `lite browser.exe --env-report` diagnostics also print a "System support" line.
 
-## 10. Changelog
+## 10. Update checks
+
+Since **v1.7.7** the browser can check for updates. It only does three things —
+**query, compare, download-and-verify** — and it never installs anything on its own
+or asks for administrator rights.
+
+### Update source
+
+Fixed to <https://github.com/lvzian1203-lite/lite-browser/releases> via the GitHub
+Releases API. No externally injected update URL is accepted, and redirects leaving the
+allow-listed GitHub hosts are refused.
+
+### How to use
+
+* Help → Check for updates (manual);
+* Settings → Update: enable "check automatically at startup" and pick a frequency
+  (every startup / daily / weekly / manual only);
+* tick "also check pre-releases" to include beta / rc builds.
+
+### Version comparison
+
+SemVer ordering: `1.7.9 < 1.7.10`, `1.7.7-beta.2 < 1.7.7-rc.1 < 1.7.7`.
+
+### Download and verification
+
+1. Pick the asset by name (`*-setup.exe` first, then `*-portable.zip`);
+2. HTTPS only, GitHub release hosts only;
+3. Stream into `%TEMP%\lite-browser-update` while computing SHA-256 on the fly;
+4. Compare against the **SHA-256 written in the release notes**:
+
+| Case | Behaviour |
+| --- | --- |
+| Match | File kept, UI shows "verified" |
+| Mismatch | **File deleted immediately** and an error is shown |
+| Not listed | File kept but explicitly marked "unverified" — never treated as OK |
+
+The last thing the program does is open the containing folder; running the installer
+is up to you.
+
+### Privacy
+
+The automatic check performs one GitHub API request about 2.5 s after startup
+(~2 KB of JSON). The request carries only the product name and version —
+**no local data is sent**. Set the frequency to "manual only" to disable it.
+
+---
+
+## 11. User script permissions
+
+Since **v1.7.7**, `@grant` actually decides what a script receives.
+
+### Permission model
+
+| `@grant` declared | GM APIs available |
+| --- | --- |
+| none / `@grant none` | **`GM_info` only** (read-only metadata) |
+| `@grant GM_setValue` | `GM_info` + `GM_setValue` |
+| `@grant unsafeWindow` | `GM_info` + `unsafeWindow` |
+
+An unauthorised API **is not present in the script scope** — calling it throws
+`ReferenceError`, it does not fail silently and it is not merely a warning.
+
+The host validates a second time: even if a page bypasses the injection layer and
+posts the message itself, requests without the matching grant are dropped.
+
+### Cross-origin whitelist `@connect`
+
+`GM_xmlhttpRequest` needs both `@grant GM_xmlhttpRequest` **and** a target that matches
+`@connect`:
+
+| `@connect` declared | Allowed |
+| --- | --- |
+| none | **only the site the script runs on** |
+| `*` | any host |
+| `self` | the current page host |
+| `*.example.com` | `example.com` and its subdomains |
+| `api.github.com` | exact host |
+
+**Every redirect hop is re-checked**: a first hop inside the whitelist that redirects
+elsewhere is still aborted. `@connect` and the safefetch SSRF checks are applied in
+parallel — failing either one rejects the request.
+
+### Run scope
+
+Scripts without `@match` / `@include` **do not run**. Older versions defaulted them to
+"all sites"; v1.7.7 follows the Tampermonkey semantics.
+
+### Migrating from older versions
+
+Scripts installed without `@grant` lose all GM capabilities after the upgrade
+(page manipulation still works). Add the lines you need:
+
+```javascript
+// ==UserScript==
+// @name         my script
+// @match        https://example.com/*
+// @grant        GM_setValue
+// @grant        GM_xmlhttpRequest
+// @connect      api.example.com
+// ==/UserScript==
+```
+
+The install dialog now lists the **effective** permissions and accessible hosts;
+`@grant none` scripts are labelled "no GM permissions at all".
+
+---
+
+## 12. Security model
+
+lite browser is a local desktop browser; its boundary is drawn by what each part can
+reach.
+
+### Trust boundaries
+
+| Component | Trust | Notes |
+| --- | --- | --- |
+| Web content | **untrusted** | sites you visit, their iframes, third-party scripts |
+| User scripts | **limited trust** | run only inside `@match`, capabilities from `@grant` |
+| The program itself | trusted | executables and resources in the install directory |
+| Update packages | **verify first** | must match the SHA-256 manifest |
+
+### Implemented defences
+
+* **Render isolation** — pages run inside the Chromium sandbox; no filesystem API is
+  exposed to them;
+* **Web-message origin check** — `chrome.webview.postMessage` is compared against the
+  current document by scheme + host + **effective port**; cross-origin senders
+  (including cross-origin iframes and `about:`/`data:`/`blob:`) are dropped;
+* **Fail-closed during navigation** — the old origin is invalidated the moment a
+  navigation starts, and nothing is accepted until the new document is ready;
+* **Two-layer cross-origin defence** — `@connect` whitelist + safefetch SSRF checks
+  (rejects `file:`, private ranges, cloud metadata, non-public resolutions; pins the
+  TCP connection to the validated IP to defeat DNS rebinding);
+* **Encryption at rest** — bookmarks / history / downloads / GM data use AES-256-GCM
+  with a DPAPI-protected master key; when DPAPI is unavailable the program asks the
+  user instead of silently writing plaintext;
+* **Unreadable data is never overwritten** — files that fail to decrypt are marked and
+  later saves to them are refused;
+* **Update verification** — SHA-256 mismatch deletes the file; nothing is executed and
+  nothing is elevated.
+
+### Known limitations
+
+1. **No process-level isolation** — the program runs as you and can read whatever your
+   account can read. It does not do so on its own, but a replaced binary defeats all of
+   the above;
+2. **User scripts are powerful** — `@grant` is "declare and be granted", not a capability
+   sandbox. Installing an untrusted script hands over page control;
+3. **`unsafeWindow` is a real escape hatch** — once granted, the script can touch the
+   page's globals directly;
+4. **Same-account malware is out of scope** — `master.key` is DPAPI-protected, but any
+   process in your session can call DPAPI too;
+5. **No code signing** — releases are verified by SHA-256 published in the GitHub
+   release body, so the publisher account is the trust anchor.
+
+### Reporting
+
+Please open an issue: <https://github.com/lvzian1203-lite/lite-browser/issues>
+
+---
+
+## 13. Changelog
 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
+
+### 1.7.7
+
+**1. GitHub Releases update checks**
+
+* Help → Check for updates, and Settings → Update; fixed update source, SemVer
+  comparison, optional pre-releases;
+* Downloads are verified against the **SHA-256 published in the release notes**;
+  a mismatch deletes the file. **Nothing is installed automatically and no elevation
+  is requested**;
+* Automatic startup check is on by default (daily) and can be set to "manual only";
+* See "10. Update checks" above for details.
+
+**2. Security fix: web-message origin check (high severity)**
+
+* Now a **normalised origin comparison** — scheme + host + **effective port** —
+  so cross-port and cross-scheme spoofing no longer works;
+* opaque origins (`about:`, `data:`, `blob:`) are always rejected;
+* the baseline is the origin locked at document load, not the live URL, and the
+  window during navigation is fail-closed.
+
+**3. Security fix: user script permissions (high severity)**
+
+* `@grant` now trims the injected parameter list; unauthorised APIs throw `ReferenceError`;
+* new `@connect` whitelist, re-checked on **every redirect hop**;
+* scripts without `@match` / `@include` no longer run everywhere by default;
+* the host validates again by grant (defence in depth);
+* see "11. User script permissions" above.
+
+**4. Security fix: DataVault plaintext fallback (high severity)**
+
+* a failing DPAPI no longer silently writes the master key in plaintext; the user is
+  asked instead (default button is "Do not save");
+* `write_text()` reports success instead of returning silently;
+* **files that fail to decrypt can no longer be overwritten**, which removes the
+  "read empty → save empty" data-loss path.
+
+**5. Tests**
+
+161 new cases (503 cases / 289 subtests in total) covering origin normalisation,
+GM permissions and `@connect`, DataVault degradation, update version comparison and
+download verification, dual-engine integration, and download interruption / renderer
+crash / tab restore.
 
 ### 1.7.6
 
@@ -1726,7 +2115,7 @@ The complete history for 1.7.1 down to 1.0.1 is in the Chinese section above and
 
 ---
 
-## 11. Open-source projects used
+## 14. Open-source projects used
 
 This project builds on the following open-source projects; thanks to their authors and communities
 for their generosity:
@@ -1754,7 +2143,7 @@ Additional notes:
 * This project is released under the **MIT licence** (see [LICENSE](LICENSE)), which is compatible
   with the licences of the dependencies listed above.
 
-## 12. Disclaimer
+## 15. Disclaimer
 
 * This project is for learning and personal use only; please comply with your local laws and
   regulations and with the terms of service of the sites you visit;
@@ -1764,7 +2153,7 @@ Additional notes:
   is determined by that project; this project makes no guarantee whatsoever about the availability of
   any specific piece of Flash content.
 
-## 13. Licence
+## 16. Licence
 
 This project is released under the **MIT licence**:
 

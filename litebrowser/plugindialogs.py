@@ -60,7 +60,16 @@ class UserScriptConfirmDialog(XPDialog):
             (tr("说明："), script.description or tr("未注明")),
             (tr("生效范围："), script.patterns_text),
             (tr("运行时机："), script.run_at),
-            (tr("申请权限："), ", ".join(script.grants) if script.grants else tr("无（仅操作页面）")),
+            # v1.7.7：显示**实际生效**的权限，而不是原始 @grant 文本。
+            # @grant none / 未声明 → 明确告诉用户"拿不到任何 GM 权限"。
+            (tr("申请权限："),
+             ", ".join(sorted(script.grants_effective))
+             if script.grants_effective
+             else tr("无（脚本拿不到任何 GM 权限，只能操作页面）")),
+            (tr("可访问域名："),
+             ", ".join(script.connects)
+             if script.connects
+             else tr("仅脚本运行页面所在的网站")),
             (tr("依赖脚本："), ", ".join(script.requires) if script.requires else tr("无")),
         ]
         info = QLabel("\n".join(f"{name}{value}" for name, value in rows))

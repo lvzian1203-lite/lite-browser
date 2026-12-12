@@ -117,10 +117,18 @@ class ParseTests(unittest.TestCase):
             us.parse_userscript("console.log('not a userscript');")
 
     def test_default_pattern_when_absent(self) -> None:
+        """v1.7.7：没有 @match/@include 时**不再**兜底成 *://*/*，脚本不会运行。"""
         text = SAMPLE.replace("// @match        https://example.com/*\n", "")
         text = text.replace("// @match        *://*.example.org/*\n", "")
         script = us.parse_userscript(text)
-        self.assertEqual(script.matches, ["*://*/*"])
+        self.assertEqual(script.matches, [])
+        self.assertEqual(script.includes, [])
+        self.assertEqual(script.patterns, [])
+        # 关键断言：不匹配任何 URL（包括它原本想生效的站点）
+        self.assertFalse(script.matches_url("https://example.com/page"))
+        self.assertFalse(script.matches_url("https://anything.example/"))
+        # 界面文案也要如实告诉用户"不会运行"
+        self.assertIn("不会运行", script.patterns_text)
 
     def test_matches_url(self) -> None:
         script = us.parse_userscript(SAMPLE)
@@ -246,6 +254,17 @@ class GmMessageTests(unittest.TestCase):
             open_tab=lambda url: self.opened.append(url),
         )
 
+    def _commit_with_grants(self, *grants: str):
+        """用指定 @grant 造一个新脚本（id 由 namespace|name|version 决定，需要改名）。"""
+        text = SAMPLE
+        # 去掉原有的两行 grant
+        text = text.replace("// @grant        GM_setValue\n", "")
+        text = text.replace("// @grant        GM_getValue\n", "")
+        extra = "".join("// @grant        %s\n" % g for g in grants)
+        text = text.replace("// @require", extra + "// @require")
+        text = text.replace("// @name         演示脚本", "// @name         演示脚本-" + "-".join(grants))
+        return self.store.commit(self.store.parse_text(text, "demo2.user.js"))
+
     def test_value_set_and_delete(self) -> None:
         self.assertTrue(self._handle({
             "__lite_gm": "value", "id": self.script.id, "key": "a", "value": 1,
@@ -256,16 +275,32 @@ class GmMessageTests(unittest.TestCase):
         }))
         self.assertEqual(self.store.values_for(self.script.id), {})
 
-    def test_open_tab(self) -> None:
+    def test_open_tab_requires_grant(self) -> None:
+        """v1.7.7：没有 @grant GM_openInTab 的脚本，伪造 open 消息也不生效。"""
         self.assertTrue(self._handle({"__lite_gm": "open", "url": "https://example.com/"}))
+        self.assertEqual(self.opened, [])
+
+    def test_open_tab_with_grant(self) -> None:
+        script = self._commit_with_grants("GM_openInTab")
+        self.assertTrue(self._handle({
+            "__lite_gm": "open", "id": script.id, "url": "https://example.com/",
+        }))
         self.assertEqual(self.opened, ["https://example.com/"])
 
-    def test_menu_command(self) -> None:
+    def test_menu_command_requires_grant(self) -> None:
         self.assertTrue(self._handle({
             "__lite_gm": "menu", "id": self.script.id,
             "commandId": "cmd1", "name": "打开设置",
         }))
-        self.assertEqual(self.store.menu_commands[self.script.id][0][0], "打开设置")
+        self.assertNotIn(self.script.id, self.store.menu_commands)
+
+    def test_menu_command_with_grant(self) -> None:
+        script = self._commit_with_grants("GM_registerMenuCommand")
+        self.assertTrue(self._handle({
+            "__lite_gm": "menu", "id": script.id,
+            "commandId": "cmd1", "name": "打开设置",
+        }))
+        self.assertEqual(self.store.menu_commands[script.id][0][0], "打开设置")
 
     def test_unknown_op_is_ignored(self) -> None:
         self.assertFalse(self._handle({"__lite_gm": "nope"}))

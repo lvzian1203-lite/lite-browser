@@ -366,6 +366,7 @@ def request(
     max_bytes: int = DEFAULT_REQUEST_BYTES,
     timeout: float = DEFAULT_TIMEOUT,
     max_redirects: int = MAX_REDIRECTS,
+    on_hop: Callable[[str], None] | None = None,
 ) -> FetchResult:
     """供用户脚本（GM_xmlhttpRequest）使用的受限跨域请求。
 
@@ -374,6 +375,10 @@ def request(
     请求体，并且**不**按 Content-Type 拒绝网页响应（用户脚本本来就要读 HTML）。
 
     调用方不得借此访问 ``file:`` 等本地协议——这正是旧版实现被绕过的入口。
+
+    :param on_hop: 每一跳（含重定向目标）在真正发起连接**之前**调用，
+        回调抛 :class:`FetchError` 即中止本次请求。用户脚本的 ``@connect``
+        白名单就挂在这里，从而做到"重定向后重新检查权限"。
     """
     if not target:
         raise FetchError("目标为空")
@@ -390,6 +395,8 @@ def request(
     current_verb = verb
     current_body = payload
     for hop in range(max_redirects + 1):
+        if on_hop is not None:
+            on_hop(current)
         status, resp_headers, resp_body, final_url = _single_request(
             current, timeout, max_bytes, referer,
             method=current_verb, extra_headers=extra, body=current_body,
