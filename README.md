@@ -33,8 +33,8 @@
 
 ### 界面风格
 
-每套主题的**导航按钮布局与图标都按对应系统重做**：XP/98 为图标+文字，Win7 为连体 Aero 按钮，
-Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
+每套主题的**导航按钮布局与图标都按对应系统重做**：XP / Windows 2000 为图标+文字，
+HarmonyOS 用圆形悬停底 + 粗描边圆头图标；
 哈基米走**可爱猫猫风**：樱花粉配色、圆胖粗描边图标，猫爪点缀在每个按钮上
 （后退/前进的猫爪在箭头开口处、停止是叉号里镂空的猫爪、主页是猫耳朵小屋）。
 
@@ -155,7 +155,9 @@ v1.7.8 实际运行，窗口尺寸统一 1280×800、125% DPI、测试页面统�
 | **状态栏版本号** | 底边栏右侧常显当前版本（点击打开「关于」） |
 | **无痕浏览模式** | 设置 → 隐私与安全，或工具栏 / `Ctrl+Shift+N` 一键切换；开启后不写入历史记录，Cookie 与缓存仅存内存（WebView2 使用 InPrivate，QtWebEngine 使用内存 profile），状态栏显示红色“无痕浏览”标识 |
 | **数据加密** | 书签 / 历史记录 / 下载记录全部使用 **AES-256-GCM** 加密保存，主密钥由 Windows DPAPI 保护，也可设置口令（scrypt 派生）；附带 **明文导出工具**（菜单「工具 → 导出明文数据」或 `tools/decrypt_data.py`） |
-| **多套 UI 风格** | 无边框窗口 + 代码绘制的完整皮肤：**Windows XP (Luna) / 98 经典 / 7 (Aero) / 8.1 / 10 / HarmonyOS（鸿蒙） / 哈基米（猫猫，Win11 风格）** 七种风格，支持**深色 / 浅色**模式（选择会被记住），并可**自定义边框颜色**（同时作用于标题栏与窗口边框）；切换立即生效，无需重启。**每套主题的后退/前进/停止/刷新等导航按钮都按该系统重新排版与绘制图标**（XP/98 图标+文字、Win7 连体 Aero、Win8.1 扁平、Win10 细线、鸿蒙圆形、哈基米胶囊+猫爪） |
+| **四套主题** | 无边框窗口 + 代码绘制的完整皮肤：**Windows XP (Luna) / Windows 2000 / HarmonyOS（鸿蒙） / 哈基米（猫猫）**，其中 HarmonyOS 与哈基米由 **qt-material**（BSD-2-Clause）渲染基础控件、再叠加项目自己的覆盖层；支持**深色 / 浅色**模式（选择会被记住），并可**自定义边框颜色**（同时作用于标题栏与窗口边框）；切换立即生效，无需重启。**每套主题的后退/前进/停止/刷新等导航按钮都按该系统重新排版与绘制图标**（XP / 2000 图标+文字、鸿蒙圆形悬停底、哈基米胶囊+猫爪）。旧主题配置（Win7 / 8.1 / 10 / 98）升级时自动迁移 |
+| **统一主题管理** | 新增 `litebrowser/theming/`：主题解析、后端选择（经典自绘 / qt-material）、失败回退与偏好保存集中在一处；切换主题**不重建引擎、标签页、下载任务或信号槽** |
+| **内存基准测试** | `tests/performance/` 提供真实测量脚本与三类测试页，实测 1 / 5 / 10 / 20 / 50 页的进程组内存，数据与口径写入「十三、内存基准测试」 |
 | **油猴脚本（用户脚本）** | 按 Greasemonkey / Tampermonkey 元数据格式加载 `.user.js`：`@match/@include/@exclude/@run-at/@grant/@require` 全支持，内置 GM API 兼容层（GM_getValue/GM_setValue/GM_addStyle/GM_xmlhttpRequest 等），GM 数据与书签同一套加密存储；**安装前先问你**（默认按钮是取消），管理窗口 `Ctrl+Shift+U`，界面里直达油猴官网 <https://www.tampermonkey.net/>；程序不预装任何脚本 |
 | **中英双语界面** | 「设置 → 外观 → 界面语言」可在**中文（简体）/ English** 之间切换，菜单、工具栏、对话框、提示、内置错误页与帮助正文均提供英文；翻译表以中文原文为键，未翻译的条目会安全回退为中文；切换后重启程序整体生效 |
 | **Flash 内容兼容（Ruffle）** | 内置 GitHub 开源 **Ruffle 0.6.0**（Rust + WebAssembly 的 Flash 运行时）：无需插件、**没有广告**，并伪造 Flash 插件让老站点不再提示"请安装 Flash"；程序通过虚拟域名给网页供给 Ruffle，并把页面里的 .swf 地址改成由本程序**代取**（绕过站点不发跨域头导致的 CORS 失败）；把 .swf 地址粘到地址栏会用内置播放页尝试加载。**注意：Flash 游戏仅有极小概率能正常运行，本功能不保证 Flash 游戏可用，不能视为完整的 Flash 游戏支持方案。** |
@@ -271,10 +273,14 @@ liulanqi/
 │  ├─ shelllink.py          创建桌面 / 开始菜单快捷方式
 │  ├─ help.py               帮助系统（内容随功能自动同步）
 │  ├─ widgets.py            仿 XP 窗口框架：标题栏、无边框窗口、气泡提示
-│  ├─ dialogs.py            设置（7 页）/ 书签 / 广告规则对话框
+│  ├─ dialogs.py            设置（8 页）/ 书签 / 广告规则对话框
 │  ├─ config.py             配置与路径管理
 │  ├─ theme.py              四套主题配色、全局 QSS 与调色板
-│  ├─ theming/             统一主题管理（ThemeManager / 后端 / qt-material 集成）
+│  ├─ theming/              统一主题管理
+│  │  ├─ manager.py         ThemeManager：解析 / 应用 / 回退 / 信号
+│  │  ├─ backend.py         经典自绘 / qt-material 两种后端
+│  │  ├─ material.py        qt-material 加载、资源重定向、主色映射
+│  │  └─ overlay.py         追加在 material 之后的项目覆盖层
 │  └─ icons.py              全部图标的代码绘制（无需图片资源）
 ├─ lib/webview2/            WebView2 程序集（随程序分发）
 ├─ lib/ruffle/              内置 Ruffle（含 MIT / Apache-2.0 许可文件）
@@ -284,16 +290,21 @@ liulanqi/
 │  ├─ build_installer.py    构建 Windows 安装包与便携版
 │  ├─ installer/            安装程序 / 卸载程序的 C# 源码
 │  ├─ slim_dist.py          打包后按依赖关系精简体积
+│  ├─ screenshots.py        【主题截图】四主题 × 四窗口真实抓图
+│  ├─ theme_preview.py      qt-material 独立测试窗口
 │  └─ version_info.txt      exe 版本信息（公司名 lvzian）
 ├─ assets/  docs/           图标资源 / 截图与解码自检页
-├─ tests/                   单元测试（503 个用例，仅依赖标准库 unittest）
+├─ tests/                   单元测试（583 个用例 / 420 个子测试）
+│  └─ performance/          内存基准测试（脚本 / 测试页 / 原始数据）
 ├─ .github/workflows/       GitHub Actions：windows 上跑 pytest + ruff
 ├─ dist/lite browser/       【已打包好的 exe】双击 lite browser.exe 即可运行
 ├─ run.bat                  源码方式启动
 ├─ build_exe.bat            一键打包 exe
 ├─ CHANGELOG.md             完整更新日志（v1.1.0086 起）
 ├─ ruff.toml                代码检查配置（只查语法错误 / 未定义名等硬问题）
-└─ requirements.txt         依赖：PySide6、pythonnet、cryptography
+├─ requirements.txt         依赖：PySide6、pythonnet、cryptography、qt-material
+├─ requirements-dev.txt     测试期依赖：pytest、ruff、psutil
+└─ THIRD-PARTY-NOTICES.md   第三方组件许可证登记
 ```
 
 ---
@@ -361,7 +372,7 @@ python -m unittest discover -s tests -t .      rem 运行全部单元测试
 python -m unittest tests.test_safefetch -v     rem 只跑某一个模块
 ```
 
-共 **503 个用例 / 289 个子测试**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、
+共 **583 个用例 / 420 个子测试**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、
 体积与类型限制）、Ruffle 会话 token、可疑网址判定的误报/漏报统计、广告屏蔽规则与注入脚本、
 AES-256-GCM 加解密与失败路径、历史记录 / 下载管理 / 配置 / 地址栏输入归一化、
 **origin 规范化、用户脚本 @grant / @connect 权限、DataVault 降级、
@@ -626,7 +637,7 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 | Python | 3.12.14 |
 | PySide6 / Qt | 6.8.3 / 6.8.3 |
 | WebView2 Runtime | 158.0.4370.61 |
-| lite browser | 1.7.7 |
+| lite browser | 1.7.8（测量时程序内版本号仍为 1.7.7，主题改动不参与测量：基准固定用 `xp` 主题走经典后端） |
 | 测试日期 | 2026-12-12 |
 
 ### 13.2 测试方法
@@ -659,9 +670,18 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 * 没有统计显存、句柄、页文件提交量；
 * 不同引擎、不同 WebView2 版本的绝对值**不能直接比较**，只适合看趋势与本机复用。
 
-### 13.4 WebView2 实测
+**测量过程中踩到并修掉的三个坑**（都写进了脚本注释，供后续复测参考）：
 
-### webview2
+1. **后台标签页不渲染**：只开在后台时 Chromium 会节流，实测 1 页 731 MB、50 页 724 MB，
+   几乎不增长；改为每开一个就切到前台，才得到 779 MB → 4234 MB 的真实曲线；
+2. **`deleteLater` 不被处理**：`QApplication.processEvents()` 默认不处理 `DeferredDelete`，
+   关闭的标签页从未真正销毁，一度被误判成引擎泄漏；需显式
+   `sendPostedEvents(None, QEvent.DeferredDelete)`，修复后关闭即回落到 510 MB；
+3. **DLL 的 MOTW**：源码目录里带的“来自网络”标记会让 .NET Framework 拒绝加载
+   WebView2 程序集（`HRESULT 0x80131515`），此时需设置 `LITE_BROWSER_DOTNET=coreclr`
+   才能跑通（该问题已在 v1.7.8 加入本地副本回退，见「更新记录」）。
+
+### 13.4 WebView2 实测
 
 引擎版本：158.0.4370.61　测试页面：medium（medium.html）
 
@@ -679,9 +699,7 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 
 ### 13.5 QtWebEngine 实测
 
-### qtwebengine
-
-引擎版本：6.8.3　测试页面：medium（medium.html）
+引擎版本：6.8.3（QtWebEngineProcess）　测试页面：medium（medium.html）
 
 | 页面数 | 主进程 WS (MB) | 引擎子进程 (MB) | 进程组总计 (MB) | 最小 / 最大 | 引擎进程数 | 轮数 |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -793,7 +811,7 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 
 **5. 测试**
 
-新增 161 个用例（累计 **503 个用例 / 289 个子测试**），覆盖 origin 规范化、
+新增 161 个用例（v1.7.7 后累计 503 个），覆盖 origin 规范化、
 GM 权限与 `@connect`、DataVault 降级、更新版本比较与下载校验、双引擎集成、
 下载中断 / 渲染进程崩溃 / 标签恢复。
 
@@ -1447,7 +1465,7 @@ window, 125% DPI and the same test page.
 | --- | --- |
 | ![Engine](docs/screenshot-engine.png) | ![Network](docs/screenshot-network.png) |
 
-| Settings · General | Settings · Appearance (seven themes + language switch) |
+| Settings · General | Settings · Appearance (four themes + language switch) |
 | --- | --- |
 | ![Settings](docs/screenshot-settings.png) | ![Appearance](docs/screenshot-appearance.png) |
 
@@ -1490,7 +1508,7 @@ window, 125% DPI and the same test page.
 | **Version in the status bar** | The current version is always shown at the right-hand end of the bottom bar (click it to open "About") |
 | **Incognito mode** | Settings → Privacy and security, the toolbar button or `Ctrl+Shift+N` toggles it; once on, nothing is written to history and cookies and cache live in memory only (InPrivate for WebView2, an in-memory profile for QtWebEngine), with a red "Incognito" badge in the status bar |
 | **Data encryption** | Bookmarks / history / download records are all stored encrypted with **AES-256-GCM**; the master key is protected by Windows DPAPI, or by a passphrase (scrypt-derived); a **plaintext export tool** is included (the menu "Tools → Export plaintext data" or `tools/decrypt_data.py`) |
-| **Multiple UI styles** | Frameless window plus complete skins drawn in code: **Windows XP (Luna) / 98 Classic / 7 (Aero) / 8.1 / 10 / HarmonyOS / Hakimi (the cat, Windows 11 style)** — seven styles, with **dark / light** modes (the choice is remembered) and a **custom border colour** (applied to both the title bar and the window border); switching takes effect immediately with no restart. **Every theme re-lays-out and redraws its back / forward / stop / refresh navigation buttons for that system** (XP/98 icon + text, Windows 7 joined Aero, Windows 8.1 flat, Windows 10 thin lines, HarmonyOS round, Hakimi pills + paws) |
+| **Four themes** | Frameless window plus complete skins drawn in code: **Windows XP (Luna) / Windows 2000 / HarmonyOS / Hakimi (the cat)**, where HarmonyOS and Hakimi use **qt-material** (BSD-2-Clause) for base widget styling with a project overlay on top; **dark / light** modes are supported (the choice is remembered) and a **custom border colour** can be set (applied to both the title bar and the window border); switching takes effect immediately with no restart. **Every theme re-lays-out and redraws its back / forward / stop / refresh navigation buttons for that system** (XP / 2000 icon + text, HarmonyOS round hover, Hakimi pills + paws). Old theme settings (Win7 / 8.1 / 10 / 98) migrate automatically on upgrade |
 | **User scripts (Tampermonkey)** | Loads `.user.js` files using the Greasemonkey / Tampermonkey metadata format: `@match/@include/@exclude/@run-at/@grant/@require` all supported, with a built-in GM API layer (GM_getValue/GM_setValue/GM_addStyle/GM_xmlhttpRequest and more); GM data is stored with the same encryption as bookmarks; **you are asked before anything is installed** (the default button is Cancel), manager at `Ctrl+Shift+U`, with a direct link to <https://www.tampermonkey.net/>; nothing is preinstalled |
 | **Bilingual UI** | "Settings → Appearance → Interface language" switches between **Chinese (Simplified) / English**; menus, the toolbar, dialogs, hints, the built-in error page and the help text all have English versions; the translation table is keyed by the original Chinese strings and untranslated entries fall back safely to Chinese; restarting the program applies the change everywhere |
 | **Flash content compatibility (Ruffle)** | Bundles the open-source **Ruffle 0.6.0** from GitHub (a Flash runtime written in Rust + WebAssembly): no plugin needed, **completely ad-free**, and it fakes a Flash plugin so old sites stop asking you to "install Flash"; the program serves Ruffle to pages through a virtual domain and rewrites the .swf addresses in the page so that they are **fetched on the page's behalf by this program** (getting around the CORS failures caused by sites that send no cross-origin headers); pasting a .swf address into the address bar makes the built-in player page try to load it. **Note: Flash games only run successfully in a very small fraction of cases; this feature does not guarantee that Flash games work and must not be treated as full Flash game support.** |
@@ -1609,7 +1627,7 @@ liulanqi/
 │  ├─ shelllink.py          Creating desktop / Start menu shortcuts
 │  ├─ help.py               Help system (content stays in sync with the features automatically)
 │  ├─ widgets.py            XP-style window frame: title bar, frameless window, toast
-│  ├─ dialogs.py            Settings (7 pages) / bookmarks / ad rule dialogs
+│  ├─ dialogs.py            Settings (8 pages) / bookmarks / ad rule dialogs
 │  ├─ config.py             Configuration and path management
 │  ├─ theme.py              The seven theme palettes plus the global QSS / palette
 │  └─ icons.py              All icons drawn in code (no image assets needed)
@@ -1992,7 +2010,7 @@ Please open an issue: <https://github.com/lvzian1203-lite/lite-browser/issues>
 | Python | 3.12.14 |
 | PySide6 / Qt | 6.8.3 / 6.8.3 |
 | WebView2 Runtime | 158.0.4370.61 |
-| lite browser | 1.7.7 |
+| lite browser | 1.7.8 (the in-app version string was still 1.7.7 during the run; the theme changes do not affect this measurement, which always uses the xp classic backend) |
 | Test date | 2026-12-12 |
 
 ### 13.2 Method
@@ -2027,13 +2045,25 @@ inline SVG, a 16-item list, a periodic timer). All three page classes ship with 
 * Absolute values from different engines or WebView2 versions **must not be compared**;
   use them for trend and local capacity planning only.
 
+**Three pitfalls found and fixed while measuring** (each is documented in the script so the
+next run does not repeat them):
+
+1. **Background tabs are not rendered**: Chromium throttles hidden tabs, so the first run showed
+   731 MB at 1 tab and 724 MB at 50 — essentially flat. Opening each tab in the foreground
+   produced the real curve, 779 MB → 4234 MB;
+2. **`deleteLater` was never processed**: `QApplication.processEvents()` does not handle
+   `DeferredDelete` by default, so closed tabs were never destroyed and it looked like an engine
+   leak. Sending `sendPostedEvents(None, QEvent.DeferredDelete)` fixed it — closing everything
+   then drops back to 510 MB;
+3. **The DLL carried a Mark-of-the-Web**: .NET Framework refuses such assemblies
+   (`HRESULT 0x80131515`), so `LITE_BROWSER_DOTNET=coreclr` was needed for the run. v1.7.8 now
+   retries from a local copy instead (see the changelog).
+
 ### 13.4 WebView2
 
-### webview2
+Engine version: 158.0.4370.61 · test page: medium (medium.html)
 
-引擎版本：158.0.4370.61　测试页面：medium（medium.html）
-
-| 页面数 | 主进程 WS (MB) | 引擎子进程 (MB) | 进程组总计 (MB) | 最小 / 最大 | 引擎进程数 | 轮数 |
+| Tabs | Main process WS (MB) | Engine children (MB) | Process-group total (MB) | Min / Max | Engine processes | Runs |
 |---:|---:|---:|---:|---:|---:|---:|
 | 1 | 172 | 606 | 779 | 741 / 797 | 6 | 3 |
 | 5 | 177 | 874 | 1051 | 1012 / 1057 | 10 | 3 |
@@ -2041,17 +2071,15 @@ inline SVG, a 16-item list, a periodic timer). All three page classes ship with 
 | 20 | 179 | 1914 | 2094 | 2070 / 2098 | 25 | 3 |
 | 50 | 181 | 4049 | 4234 | 4208 / 4235 | 55 | 3 |
 
-空闲基线（未开测试页）：**625 MB**（主进程 149 / 引擎 476）
+Idle baseline (no test page loaded): **625 MB** (main 149 / engine 476)
 
-关闭全部标签页后（等待 5 秒）：**798 MB**（780 / 798 / 808）
+After closing every tab (5 s wait): **798 MB** (780 / 798 / 808)
 
 ### 13.5 QtWebEngine
 
-### qtwebengine
+Engine version: 6.8.3 (QtWebEngineProcess) · test page: medium (medium.html)
 
-引擎版本：6.8.3　测试页面：medium（medium.html）
-
-| 页面数 | 主进程 WS (MB) | 引擎子进程 (MB) | 进程组总计 (MB) | 最小 / 最大 | 引擎进程数 | 轮数 |
+| Tabs | Main process WS (MB) | Engine children (MB) | Process-group total (MB) | Min / Max | Engine processes | Runs |
 |---:|---:|---:|---:|---:|---:|---:|
 | 1 | 297 | 204 | 519 | 501 / 525 | 1 | 3 |
 | 5 | 314 | 460 | 783 | 755 / 787 | 5 | 3 |
@@ -2059,9 +2087,9 @@ inline SVG, a 16-item list, a periodic timer). All three page classes ship with 
 | 20 | 331 | 1474 | 1797 | 1796 / 1839 | 20 | 3 |
 | 50 | 365 | 3503 | 3865 | 3862 / 3876 | 50 | 3 |
 
-空闲基线（未开测试页）：**455 MB**（主进程 284 / 引擎 171）
+Idle baseline (no test page loaded): **455 MB** (main 284 / engine 171)
 
-关闭全部标签页后（等待 5 秒）：**510 MB**（524 / 498 / 510）
+After closing every tab (5 s wait): **510 MB** (524 / 498 / 510)
 
 ### 13.6 Findings
 

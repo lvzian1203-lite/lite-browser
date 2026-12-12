@@ -155,7 +155,7 @@ Ruffle 的 MIT / Apache-2.0 许可声明**完整保留**。
 
 ### 七、测试
 
-累计 **603 个用例 / 400 个子测试**。本版新增：
+累计 **583 个用例 / 420 个子测试**。本版新增：
 
 | 文件 | 用例 | 覆盖 |
 | --- | --- | --- |
@@ -164,6 +164,7 @@ Ruffle 的 MIT / Apache-2.0 许可声明**完整保留**。
 | `test_flash_disclosure.py` | 14 | 三处文案一致、禁止夸大表述、许可证保留、勘误 |
 | `test_theme_screenshots.py` | 9 | 截图存在/尺寸一致、README 无死链、旧图清理 |
 | `test_wv2_assembly_fallback.py` | 7 | 首次失败后复制副本重试、两次都失败要抛错 |
+| `test_dpi_and_engines.py` | 8 | 双引擎能力表、四主题 × 四缩放、主题切换不重建引擎 |
 
 同时更新 `test_ui_themes.py`（四套语义）、`test_about_style.py`、`test_toolbar_layout.py`。
 
