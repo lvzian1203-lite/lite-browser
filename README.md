@@ -5,7 +5,7 @@
 > 英文说明见下方 [English](#english) 一节。 English documentation is in the [English](#english) section below.
 
 一款使用 **Python** 编写的轻量浏览器，界面完整仿照 **Windows XP (Luna)** 风格，
-并内置 **Windows 98 / 7 / 8.1 / 10 / HarmonyOS / 哈基米** 七套可切换皮肤、深色模式与自定义边框颜色。
+并内置 **Windows XP / Windows 2000 / HarmonyOS / 哈基米** 四套可切换主题、深色模式与自定义边框颜色。
 界面支持 **中文（简体）/ English 双语切换**。
 
 渲染引擎支持两种 Chromium 内核，可自动选择：
@@ -14,10 +14,10 @@
   含 **H.264 / AAC 等完整编解码器**，哔哩哔哩等站点的 HTML5 视频可以正常播放；
 * **QtWebEngine** —— Qt 自带内核，跨平台回退方案（官方二进制包只有开源编解码器）。
 
-还内置了 **Ruffle**（开源 Flash 运行时，无广告），Flash 小游戏网站可以直接游玩；
+还内置了 **Ruffle**（开源 Flash 运行时，无广告），为部分 Flash 内容提供**有限**兼容（实测 Flash 游戏仅有极小概率能正常运行，不保证可用）；
 以及**手动标记屏蔽网页广告**与**自动拦截弹窗**。
 
-> 作者：**lvzian**　版本：**1.7.7**　许可证：**MIT**　界面语言：**中文（简体）/ English**
+> 作者：**lvzian**　版本：**1.7.8**　许可证：**MIT**　界面语言：**中文（简体）/ English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -25,9 +25,9 @@
 
 ![主界面](docs/screenshot-main.png)
 
-### 内置无广告 Flash 与广告屏蔽
+### Flash 内容兼容与广告屏蔽
 
-| 内置 Ruffle 运行 Flash 小游戏（无需插件、无广告） | 手动标记并屏蔽广告元素（Ctrl+Shift+A） |
+| 内置 Ruffle 尝试运行 Flash 内容（无需插件、无广告；**兼容性有限**） | 手动标记并屏蔽广告元素（Ctrl+Shift+A） |
 | --- | --- |
 | ![Flash](docs/screenshot-flash.png) | ![广告屏蔽](docs/screenshot-adblock.png) |
 
@@ -38,17 +38,46 @@ Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
 哈基米走**可爱猫猫风**：樱花粉配色、圆胖粗描边图标，猫爪点缀在每个按钮上
 （后退/前进的猫爪在箭头开口处、停止是叉号里镂空的猫爪、主页是猫耳朵小屋）。
 
-| Windows XP (Luna) | Windows 98 | Windows 7 (Aero) |
-| --- | --- | --- |
-| ![WinXP](docs/screenshot-main.png) | ![Win98](docs/screenshot-theme-win98.png) | ![Win7](docs/screenshot-theme-win7.png) |
+v1.7.8 起只保留**四套主题**（Windows 7 / 8.1 / 10 已移除）。以下截图全部来自
+v1.7.8 实际运行，窗口尺寸统一 1280×800、125% DPI、测试页面统一。
 
-| Windows 8.1 | Windows 10 | HarmonyOS（鸿蒙） |
-| --- | --- | --- |
-| ![Win81](docs/screenshot-theme-win81.png) | ![Win10](docs/screenshot-theme-win10.png) | ![鸿蒙](docs/screenshot-theme-harmony.png) |
+**Windows XP (Luna)** —— 亮蓝渐变标题栏、圆角、立体按钮
 
-| 哈基米（可爱猫猫风：樱花粉 + 猫爪） | 深色模式 |
+| 主窗口 | 设置窗口 |
 | --- | --- |
-| ![哈基米](docs/screenshot-theme-cat.png) | ![深色](docs/screenshot-theme-dark.png) |
+| ![Windows XP 主窗口](docs/themes/xp/main.png) | ![Windows XP 设置](docs/themes/xp/settings.png) |
+
+**Windows 2000** —— 灰色 3D 控件、深蓝渐变标题栏、方正边框（与 XP 明显区分）
+
+| 主窗口 | 设置窗口 |
+| --- | --- |
+| ![Windows 2000 主窗口](docs/themes/win2000/main.png) | ![Windows 2000 设置](docs/themes/win2000/settings.png) |
+
+**HarmonyOS（鸿蒙）** —— 鸿蒙蓝、圆角胶囊、柔和层次，控件由 qt-material 渲染
+
+| 主窗口 | 设置窗口 |
+| --- | --- |
+| ![HarmonyOS 主窗口](docs/themes/harmony/main.png) | ![HarmonyOS 设置](docs/themes/harmony/settings.png) |
+
+**哈基米（可爱猫猫风）** —— 奶油白 / 樱花粉 / 暖黄，猫爪与猫耳点缀
+
+| 主窗口 | 设置窗口 |
+| --- | --- |
+| ![哈基米 主窗口](docs/themes/cat/main.png) | ![哈基米 设置](docs/themes/cat/settings.png) |
+
+**四套主题的同一组控件对照**（同样的按钮、输入框、下拉框、复选框、进度条、滑块）：
+
+| Windows XP | Windows 2000 |
+| --- | --- |
+| ![XP 控件](docs/themes/xp/controls.png) | ![2000 控件](docs/themes/win2000/controls.png) |
+
+| HarmonyOS | 哈基米 |
+| --- | --- |
+| ![鸿蒙控件](docs/themes/harmony/controls.png) | ![哈基米控件](docs/themes/cat/controls.png) |
+
+| 深色模式（任意主题可叠加） |
+| --- |
+| ![深色](docs/screenshot-theme-dark.png) |
 
 ### 油猴脚本（用户脚本）
 
@@ -68,7 +97,7 @@ Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
 | --- | --- |
 | ![内核与环境](docs/screenshot-engine.png) | ![网络](docs/screenshot-network.png) |
 
-| 设置 · 常规 | 设置 · 外观（七套主题 + 语言切换） |
+| 设置 · 常规 | 设置 · 外观（四套主题 + 语言切换） |
 | --- | --- |
 | ![设置常规](docs/screenshot-settings.png) | ![外观](docs/screenshot-appearance.png) |
 
@@ -129,7 +158,7 @@ Win8.1 扁平无圆角，Win10 细线 Fluent，HarmonyOS 圆形悬停底；
 | **多套 UI 风格** | 无边框窗口 + 代码绘制的完整皮肤：**Windows XP (Luna) / 98 经典 / 7 (Aero) / 8.1 / 10 / HarmonyOS（鸿蒙） / 哈基米（猫猫，Win11 风格）** 七种风格，支持**深色 / 浅色**模式（选择会被记住），并可**自定义边框颜色**（同时作用于标题栏与窗口边框）；切换立即生效，无需重启。**每套主题的后退/前进/停止/刷新等导航按钮都按该系统重新排版与绘制图标**（XP/98 图标+文字、Win7 连体 Aero、Win8.1 扁平、Win10 细线、鸿蒙圆形、哈基米胶囊+猫爪） |
 | **油猴脚本（用户脚本）** | 按 Greasemonkey / Tampermonkey 元数据格式加载 `.user.js`：`@match/@include/@exclude/@run-at/@grant/@require` 全支持，内置 GM API 兼容层（GM_getValue/GM_setValue/GM_addStyle/GM_xmlhttpRequest 等），GM 数据与书签同一套加密存储；**安装前先问你**（默认按钮是取消），管理窗口 `Ctrl+Shift+U`，界面里直达油猴官网 <https://www.tampermonkey.net/>；程序不预装任何脚本 |
 | **中英双语界面** | 「设置 → 外观 → 界面语言」可在**中文（简体）/ English** 之间切换，菜单、工具栏、对话框、提示、内置错误页与帮助正文均提供英文；翻译表以中文原文为键，未翻译的条目会安全回退为中文；切换后重启程序整体生效 |
-| **内置无广告 Flash（Ruffle）** | 内置 GitHub 开源 **Ruffle 0.6.0**（Rust + WebAssembly 的 Flash 运行时）：无需插件、**完全没有广告**，并伪造 Flash 插件让老站点不再提示"请安装 Flash"；程序通过虚拟域名给网页供給 Ruffle，并把页面里的 .swf 地址改成由本程序**代取**（绕过站点不发跨域头导致的 CORS 失败）；4399 等 Flash 小游戏实测可玩，直接把 .swf 地址粘到地址栏也能用内置播放器打开 |
+| **Flash 内容兼容（Ruffle）** | 内置 GitHub 开源 **Ruffle 0.6.0**（Rust + WebAssembly 的 Flash 运行时）：无需插件、**没有广告**，并伪造 Flash 插件让老站点不再提示"请安装 Flash"；程序通过虚拟域名给网页供给 Ruffle，并把页面里的 .swf 地址改成由本程序**代取**（绕过站点不发跨域头导致的 CORS 失败）；把 .swf 地址粘到地址栏会用内置播放页尝试加载。**注意：Flash 游戏仅有极小概率能正常运行，本功能不保证 Flash 游戏可用，不能视为完整的 Flash 游戏支持方案。** |
 | **广告与弹窗拦截** | **`Ctrl+Shift+A` 手动标记**：进入点选模式，红框实时高亮，点一下那个广告/浮层就记住规则，之后打开同一网站自动隐藏（动态插入的也会持续隐藏）；规则按网站保存于 `adblock.json`，可在「工具 → 广告屏蔽规则」查看/删除/清空；**自动拦截非用户点击弹出的窗口**，状态栏显示拦截数量 |
 | **性能优化** | 后台标签页闲置后**自动挂起**（WebView2 `TrySuspendAsync` / QtWebEngine `Frozen` 生命周期），切回自动恢复；隐藏标签页停止渲染；可选的 DNS 预解析、平滑滚动、图片开关、磁盘缓存上限；设置中实时显示内存与缓存占用 |
 | **Cookie 与缓存管理** | 「设置 → 隐私与安全」与「工具 → Cookie 与缓存管理」(`Ctrl+Shift+Del`)：列出全部 Cookie（域名 / 名称 / 路径 / 安全 / 过期时间）并支持搜索、删除所选、删除全部、删除会话 Cookie；清除缓存、清除站点数据、一键清理全部浏览数据 |
@@ -244,7 +273,8 @@ liulanqi/
 │  ├─ widgets.py            仿 XP 窗口框架：标题栏、无边框窗口、气泡提示
 │  ├─ dialogs.py            设置（7 页）/ 书签 / 广告规则对话框
 │  ├─ config.py             配置与路径管理
-│  ├─ theme.py              七套主题配色与全局 QSS / 调色板
+│  ├─ theme.py              四套主题配色、全局 QSS 与调色板
+│  ├─ theming/             统一主题管理（ThemeManager / 后端 / qt-material 集成）
 │  └─ icons.py              全部图标的代码绘制（无需图片资源）
 ├─ lib/webview2/            WebView2 程序集（随程序分发）
 ├─ lib/ruffle/              内置 Ruffle（含 MIT / Apache-2.0 许可文件）
@@ -417,7 +447,7 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 ## 九、关于
 
 - 名称：**lite browser**
-- 版本：**1.7.7**
+- 版本：**1.7.8**
 - 作者：**lvzian**
 - 界面风格：Windows XP (Luna) / 98 / 7 / 8.1 / 10（可切换，支持深色模式与自定义边框色）
 - 版权：Copyright (C) 2026 lvzian
@@ -580,7 +610,108 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 
 ---
 
-## 十三、更新记录
+## 十三、内存基准测试
+
+> 本节所有数字都来自**真实运行**的程序（`tests/performance/memory_benchmark.py`），
+> 不是理论估算，也没有做任何"取最好看的一次"。原始逐次采样保存在
+> `tests/performance/results/*.json`，汇总表生成于 `tests/performance/SUMMARY.md`。
+
+### 13.1 测试环境
+
+| 项目 | 值 |
+| --- | --- |
+| 操作系统 | Windows 11（10.0.26300）64 位 |
+| CPU | Intel64 Family 6 Model 141 Stepping 1 |
+| 物理内存 | 31.8 GB |
+| Python | 3.12.14 |
+| PySide6 / Qt | 6.8.3 / 6.8.3 |
+| WebView2 Runtime | 158.0.4370.61 |
+| lite browser | 1.7.7 |
+| 测试日期 | 2026-12-12 |
+
+### 13.2 测试方法
+
+1. 启动 lite browser（真实窗口，非无头模式），等待初始化完成；
+2. 记录**空闲基线**（一个未加载测试页的空白标签）；
+3. 逐个打开测试页面，**每打开一个就切到前台**，确保它真的渲染过一次
+   （只开在后台的话 Chromium 会节流不可见标签，测出来的数字几乎不随页数变化）；
+4. 达到 1 / 5 / 10 / 20 / 50 页后，等待 12 秒稳定，再连续采样 3 次取中位数；
+5. 关闭全部标签页，等待 5 秒，记录回收后的内存；
+6. 以上流程每个档位**重复 3 轮**，表里给的是 3 轮的中位数，同时列出最小/最大值。
+
+测试页面统一用 `tests/performance/test_pages/medium.html`（B 类：常规网页布局、
+内联 SVG 图形、16 条列表、周期任务），三类页面都随仓库提供。
+
+### 13.3 统计口径
+
+用 `psutil` 从**主进程出发递归收集全部后代进程**，分三类统计：
+
+| 指标 | 含义 |
+| --- | --- |
+| 主进程 Working Set | Python 主进程的 RSS |
+| 引擎子进程 | 名字含 `msedgewebview2` 或 `QtWebEngineProcess` 的进程 RSS 之和 |
+| 进程组总计 | 主进程 + 引擎子进程 + 其它子进程 的 RSS 之和 |
+
+**必须说明的局限**：
+
+* RSS 是**驻留集**，多个进程共享的页面（例如同版本的 Chromium DLL）会被**重复计入**，
+  因此进程组总计会**高于**任务管理器里看到的"实际占用"；
+* 没有统计显存、句柄、页文件提交量；
+* 不同引擎、不同 WebView2 版本的绝对值**不能直接比较**，只适合看趋势与本机复用。
+
+### 13.4 WebView2 实测
+
+### webview2
+
+引擎版本：158.0.4370.61　测试页面：medium（medium.html）
+
+| 页面数 | 主进程 WS (MB) | 引擎子进程 (MB) | 进程组总计 (MB) | 最小 / 最大 | 引擎进程数 | 轮数 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 172 | 606 | 779 | 741 / 797 | 6 | 3 |
+| 5 | 177 | 874 | 1051 | 1012 / 1057 | 10 | 3 |
+| 10 | 177 | 1220 | 1396 | 1369 / 1403 | 15 | 3 |
+| 20 | 179 | 1914 | 2094 | 2070 / 2098 | 25 | 3 |
+| 50 | 181 | 4049 | 4234 | 4208 / 4235 | 55 | 3 |
+
+空闲基线（未开测试页）：**625 MB**（主进程 149 / 引擎 476）
+
+关闭全部标签页后（等待 5 秒）：**798 MB**（780 / 798 / 808）
+
+### 13.5 QtWebEngine 实测
+
+### qtwebengine
+
+引擎版本：6.8.3　测试页面：medium（medium.html）
+
+| 页面数 | 主进程 WS (MB) | 引擎子进程 (MB) | 进程组总计 (MB) | 最小 / 最大 | 引擎进程数 | 轮数 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 297 | 204 | 519 | 501 / 525 | 1 | 3 |
+| 5 | 314 | 460 | 783 | 755 / 787 | 5 | 3 |
+| 10 | 321 | 802 | 1128 | 1099 / 1141 | 10 | 3 |
+| 20 | 331 | 1474 | 1797 | 1796 / 1839 | 20 | 3 |
+| 50 | 365 | 3503 | 3865 | 3862 / 3876 | 50 | 3 |
+
+空闲基线（未开测试页）：**455 MB**（主进程 284 / 引擎 171）
+
+关闭全部标签页后（等待 5 秒）：**510 MB**（524 / 498 / 510）
+
+### 13.6 结论
+
+* **单页成本约 70 MB**：WebView2 从 1 页到 50 页净增约 3.4 GB，QtWebEngine 净增约 3.3 GB，
+  两者每多开一页的边际开销接近（约 68–70 MB）；
+* **基础开销差异明显**：空闲时 QtWebEngine 约 455 MB，WebView2 约 625 MB
+  ——WebView2 要多带一整套 Edge 的共享进程（GPU/网络/存储/崩溃上报等），
+  换来了 H.264/AAC 硬解与更完整的站点兼容性；
+* **50 页是可用的**：两种引擎在本机 32 GB 内存下都能稳定跑完 50 页，
+  WebView2 全程无渲染进程崩溃，QtWebEngine 同样没有失败档位；
+* **关闭后能回收**：WebView2 从 4.2 GB 回落到约 0.8 GB，QtWebEngine 从 3.9 GB 回落到约 0.5 GB；
+  残留部分是引擎的常驻池，不会继续增长；
+* **主进程很稳定**：50 页时 Python 主进程只从 ~170 MB 涨到 ~182 MB（WebView2）
+  或从 ~305 MB 涨到 ~365 MB（QtWebEngine），内存主要花在渲染进程上。
+
+---
+
+## 十四、更新记录
 
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
@@ -706,7 +837,7 @@ GM 权限与 `@connect`、DataVault 降级、更新版本比较与下载校验�
   中文 XP **800px**、英文 XP **1030px（+29%）**、英文纯图标 **356px**。
   所有 action 都是无条件 addAction，放不下就被挤出可视区，且没有 `>>` 溢出提示。
 * 修复：英文界面下经典主题自动降为纯图标（`if is_english(): show_text = False`）。
-  只影响 XP / 98，现代主题本来就是纯图标；**只改显示风格，没有删除或隐藏任何 action**
+  只影响 XP / 2000，现代主题本来就是纯图标；**只改显示风格，没有删除或隐藏任何 action**
   （测试断言 13 个 action 在「中/英 × 六套主题」共 12 种组合下数量一致且都可见）。
 
 **2. 修复打开浏览器主页黑屏**
@@ -910,10 +1041,11 @@ v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪�
 ### 1.6.95
 
 1. **移除 macOS 界面风格**（观感不佳）：界面风格现为 8 种
-   （XP / 98 / 7 / 8.1 / 10 / 11 / HarmonyOS / 哈基米）；
+   （XP / 2000 / HarmonyOS / 哈基米）；
    旧配置若保存的是 macOS 会**自动回退到 XP**，不会出现空白界面。
    同时删掉了配套的红黄绿灯圆点绘制与左侧按钮布局代码。
-2. **内置无广告 Flash（Ruffle 0.6.0）**，4399 等 Flash 小游戏可玩：
+2. **内置 Flash 内容兼容（Ruffle 0.6.0）**：
+   > 勘误（v1.7.8）：当时的表述是「4399 等 Flash 小游戏可玩」，实测复核后确认过于乐观——Flash 游戏仅有极小概率能正常运行，不保证可用。
    * 官方 Flash（PPAPI 插件）自 Chromium 88 起被**彻底移除**，无法再集成；
      这里用的是 GitHub 开源项目 **Ruffle**（Rust 编写的 Flash 运行时，
      编译为 WebAssembly），无需插件、**无广告**，
@@ -1110,7 +1242,7 @@ v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪�
 
 ---
 
-## 十四、使用的开源项目
+## 十五、使用的开源项目
 
 本项目建立在以下开源项目之上，感谢作者与社区的无私付出：
 
@@ -1136,14 +1268,14 @@ v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪�
 * 本项目自身采用 **MIT 许可证**发布（见 [LICENSE](LICENSE)），
   与上述依赖的许可证相互兼容。
 
-## 十五、免责声明
+## 十六、免责声明
 
 * 本项目仅供学习与个人使用，请遵守当地法律法规与所访问网站的服务条款；
 * 内置的广告屏蔽为**用户手动标记**机制，不提供在线规则订阅，也不针对特定网站；
 * Flash 兼容依赖第三方开源模拟器 Ruffle，其兼容性由该项目决定，
   本项目不对具体 Flash 内容的可用性作任何保证。
 
-## 十六、许可证
+## 十七、许可证
 
 本项目采用 **MIT 许可证**发布：
 
@@ -1180,8 +1312,8 @@ SOFTWARE.
 **Language**：[中文](#lite-browser) ｜ **English**
 
 A lightweight browser written in **Python**, whose interface faithfully recreates the
-**Windows XP (Luna)** look, with **seven switchable skins** —
-**Windows XP (Luna) / 98 / 7 / 8.1 / 10 / HarmonyOS / Hakimi** — plus dark mode and a custom
+**Windows XP (Luna)** look, with **four switchable themes** —
+**Windows XP / Windows 2000 / HarmonyOS / Hakimi** — plus dark mode and a custom
 border colour. The interface itself can be switched between **Chinese (Simplified) and English**.
 
 Rendering is handled by two Chromium engines, chosen automatically:
@@ -1191,10 +1323,10 @@ Rendering is handled by two Chromium engines, chosen automatically:
 * **QtWebEngine** — the engine bundled with Qt, the cross-platform fallback (the official binary
   packages only include the open-source codecs).
 
-A built-in **Ruffle** runtime (the open-source Flash player, with no ads) lets Flash game sites run
+A built-in **Ruffle** runtime (the open-source Flash player, with no ads) offers **limited** compatibility with some Flash content (in testing, Flash games only ran in a very small fraction of cases; availability is not guaranteed)
 directly, and the browser also offers **manual marking of web ads** for blocking plus **automatic popup blocking**.
 
-> Author: **lvzian**　Version: **1.7.7**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
+> Author: **lvzian**　Version: **1.7.8**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -1202,9 +1334,9 @@ directly, and the browser also offers **manual marking of web ads** for blocking
 
 ![Main window](docs/screenshot-main.png)
 
-### Built-in ad-free Flash and ad blocking
+### Flash content compatibility and ad blocking
 
-| Running Flash games with Ruffle (4399 and others) | Manually marking and hiding ad elements (Ctrl+Shift+A) |
+| Trying Flash content with Ruffle (limited compatibility, no plugin, no ads) | Manually marking and hiding ad elements (Ctrl+Shift+A) |
 | --- | --- |
 | ![Flash](docs/screenshot-flash.png) | ![Ad blocking](docs/screenshot-adblock.png) |
 
@@ -1215,17 +1347,47 @@ classic icon + text style, Windows 7 uses joined Aero buttons, Windows 8.1 is fl
 corners, Windows 10 uses thin Fluent lines, HarmonyOS uses a round hover background, and Hakimi
 (Windows 11 style) uses a pill-shaped hover background with paw prints in every button icon.
 
-| Windows XP (Luna) | Windows 98 | Windows 7 (Aero) |
-| --- | --- | --- |
-| ![WinXP](docs/screenshot-main.png) | ![Win98](docs/screenshot-theme-win98.png) | ![Win7](docs/screenshot-theme-win7.png) |
+Since v1.7.8 there are exactly **four themes** (Windows 7 / 8.1 / 10 were removed).
+Every screenshot below comes from the real v1.7.8 build, captured at a uniform 1280×800
+window, 125% DPI and the same test page.
 
-| Windows 8.1 | Windows 10 | HarmonyOS |
-| --- | --- | --- |
-| ![Win81](docs/screenshot-theme-win81.png) | ![Win10](docs/screenshot-theme-win10.png) | ![HarmonyOS](docs/screenshot-theme-harmony.png) |
+**Windows XP (Luna)** — bright blue gradient caption, rounded corners, 3D buttons
 
-| Hakimi (Windows 11 style + paw icons) | Dark mode |
+| Main window | Settings |
 | --- | --- |
-| ![Hakimi](docs/screenshot-theme-cat.png) | ![Dark](docs/screenshot-theme-dark.png) |
+| ![Windows XP main](docs/themes/xp/main.png) | ![Windows XP settings](docs/themes/xp/settings.png) |
+
+**Windows 2000** — grey 3D controls, deep-blue gradient caption, square borders
+
+| Main window | Settings |
+| --- | --- |
+| ![Windows 2000 main](docs/themes/win2000/main.png) | ![Windows 2000 settings](docs/themes/win2000/settings.png) |
+
+**HarmonyOS** — Harmony blue, pill-shaped corners, soft layering; controls rendered by qt-material
+
+| Main window | Settings |
+| --- | --- |
+| ![HarmonyOS main](docs/themes/harmony/main.png) | ![HarmonyOS settings](docs/themes/harmony/settings.png) |
+
+**Hakimi (cute cat style)** — cream / sakura pink / warm yellow with paw and ear motifs
+
+| Main window | Settings |
+| --- | --- |
+| ![Hakimi main](docs/themes/cat/main.png) | ![Hakimi settings](docs/themes/cat/settings.png) |
+
+**The same control set under all four themes** (button, input, combo, checkbox, progress bar, slider):
+
+| Windows XP | Windows 2000 |
+| --- | --- |
+| ![XP controls](docs/themes/xp/controls.png) | ![2000 controls](docs/themes/win2000/controls.png) |
+
+| HarmonyOS | Hakimi |
+| --- | --- |
+| ![HarmonyOS controls](docs/themes/harmony/controls.png) | ![Hakimi controls](docs/themes/cat/controls.png) |
+
+| Dark mode (can be combined with any theme) |
+| --- |
+| ![Dark](docs/screenshot-theme-dark.png) |
 
 ### Bilingual UI
 
@@ -1285,7 +1447,7 @@ corners, Windows 10 uses thin Fluent lines, HarmonyOS uses a round hover backgro
 | **Multiple UI styles** | Frameless window plus complete skins drawn in code: **Windows XP (Luna) / 98 Classic / 7 (Aero) / 8.1 / 10 / HarmonyOS / Hakimi (the cat, Windows 11 style)** — seven styles, with **dark / light** modes (the choice is remembered) and a **custom border colour** (applied to both the title bar and the window border); switching takes effect immediately with no restart. **Every theme re-lays-out and redraws its back / forward / stop / refresh navigation buttons for that system** (XP/98 icon + text, Windows 7 joined Aero, Windows 8.1 flat, Windows 10 thin lines, HarmonyOS round, Hakimi pills + paws) |
 | **User scripts (Tampermonkey)** | Loads `.user.js` files using the Greasemonkey / Tampermonkey metadata format: `@match/@include/@exclude/@run-at/@grant/@require` all supported, with a built-in GM API layer (GM_getValue/GM_setValue/GM_addStyle/GM_xmlhttpRequest and more); GM data is stored with the same encryption as bookmarks; **you are asked before anything is installed** (the default button is Cancel), manager at `Ctrl+Shift+U`, with a direct link to <https://www.tampermonkey.net/>; nothing is preinstalled |
 | **Bilingual UI** | "Settings → Appearance → Interface language" switches between **Chinese (Simplified) / English**; menus, the toolbar, dialogs, hints, the built-in error page and the help text all have English versions; the translation table is keyed by the original Chinese strings and untranslated entries fall back safely to Chinese; restarting the program applies the change everywhere |
-| **Built-in ad-free Flash (Ruffle)** | Bundles the open-source **Ruffle 0.6.0** from GitHub (a Flash runtime written in Rust + WebAssembly): no plugin needed, **completely ad-free**, and it fakes a Flash plugin so old sites stop asking you to "install Flash"; the program serves Ruffle to pages through a virtual domain and rewrites the .swf addresses in the page so that they are **fetched on the page's behalf by this program** (getting around the CORS failures caused by sites that send no cross-origin headers); Flash games such as those on 4399 were tested and are playable, and pasting a .swf address into the address bar also opens it in the built-in player |
+| **Flash content compatibility (Ruffle)** | Bundles the open-source **Ruffle 0.6.0** from GitHub (a Flash runtime written in Rust + WebAssembly): no plugin needed, **completely ad-free**, and it fakes a Flash plugin so old sites stop asking you to "install Flash"; the program serves Ruffle to pages through a virtual domain and rewrites the .swf addresses in the page so that they are **fetched on the page's behalf by this program** (getting around the CORS failures caused by sites that send no cross-origin headers); pasting a .swf address into the address bar makes the built-in player page try to load it. **Note: Flash games only run successfully in a very small fraction of cases; this feature does not guarantee that Flash games work and must not be treated as full Flash game support.** |
 | **Ad and popup blocking** | **`Ctrl+Shift+A` manual marking**: enter pick mode, the element under the pointer is highlighted with a red outline in real time, and one click on the ad or overlay records a rule so it is hidden automatically the next time you open that site (dynamically inserted elements stay hidden too); rules are stored per site in `adblock.json` and can be viewed / deleted / cleared in "Tools → Ad blocking rules"; **windows that pop up without a user click are blocked automatically**, and the status bar shows how many were blocked |
 | **Performance optimisation** | Background tabs **are suspended automatically** once idle (WebView2 `TrySuspendAsync` / QtWebEngine `Frozen` lifecycle) and resume when you switch back; hidden tabs stop rendering; optional DNS prefetching, smooth scrolling, an image switch and a disk cache limit; Settings shows live memory and cache usage |
 | **Cookie and cache management** | "Settings → Privacy and security" and "Tools → Cookie and cache manager" (`Ctrl+Shift+Del`): lists every cookie (domain / name / path / secure / expiry) with search, delete selected, delete all and delete session cookies; plus clear cache, clear site data and a one-click clean-up of all browsing data |
@@ -1584,7 +1746,7 @@ Delete the `%APPDATA%\LiteBrowser` folder and start the program again.
 ## 9. About
 
 - Name: **lite browser**
-- Version: **1.7.7**
+- Version: **1.7.8**
 - Author: **lvzian**
 - Interface styles: Windows XP (Luna) / 98 / 7 / 8.1 / 10 (switchable, with dark mode and a custom border colour)
 - Copyright: Copyright (C) 2026 lvzian
@@ -1768,7 +1930,110 @@ Please open an issue: <https://github.com/lvzian1203-lite/lite-browser/issues>
 
 ---
 
-## 13. Changelog
+## 13. Memory benchmark
+
+> Every number below comes from the **real program** (`tests/performance/memory_benchmark.py`),
+> not from estimation. Raw per-run samples live in `tests/performance/results/*.json`;
+> the summary table is generated into `tests/performance/SUMMARY.md`.
+
+### 13.1 Test environment
+
+| Item | Value |
+| --- | --- |
+| OS | Windows 11 (10.0.26300) 64-bit |
+| CPU | Intel64 Family 6 Model 141 Stepping 1 |
+| Physical memory | 31.8 GB |
+| Python | 3.12.14 |
+| PySide6 / Qt | 6.8.3 / 6.8.3 |
+| WebView2 Runtime | 158.0.4370.61 |
+| lite browser | 1.7.7 |
+| Test date | 2026-12-12 |
+
+### 13.2 Method
+
+1. Launch lite browser as a real window (not headless) and wait for initialisation;
+2. Record the **idle baseline** (one blank tab, no test page);
+3. Open test pages one by one, **switching to each tab as it opens** so it really renders
+   (background-only tabs get throttled by Chromium and the numbers barely move);
+4. At 1 / 5 / 10 / 20 / 50 tabs, wait 12 s to settle, then take 3 samples and keep the median;
+5. Close every tab, wait 5 s, record the post-close footprint;
+6. Repeat the whole sequence **3 times** per tier; the tables show the median of 3 runs
+   together with the min/max range.
+
+The page is `tests/performance/test_pages/medium.html` (class B: ordinary layout,
+inline SVG, a 16-item list, a periodic timer). All three page classes ship with the repo.
+
+### 13.3 Measurement scope
+
+`psutil` walks **all descendants of the main process** and splits them into:
+
+| Metric | Meaning |
+| --- | --- |
+| Main process Working Set | RSS of the Python process |
+| Engine child processes | Sum of RSS for processes named `msedgewebview2` / `QtWebEngineProcess` |
+| Process-group total | Main + engine children + other children, sum of RSS |
+
+**Limitations that matter**:
+
+* RSS double-counts shared pages (e.g. the same Chromium DLLs mapped in several processes),
+  so the group total is **higher** than what Task Manager reports as private usage;
+* GPU memory, handle counts and page-file commit are not measured;
+* Absolute values from different engines or WebView2 versions **must not be compared**;
+  use them for trend and local capacity planning only.
+
+### 13.4 WebView2
+
+### webview2
+
+引擎版本：158.0.4370.61　测试页面：medium（medium.html）
+
+| 页面数 | 主进程 WS (MB) | 引擎子进程 (MB) | 进程组总计 (MB) | 最小 / 最大 | 引擎进程数 | 轮数 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 172 | 606 | 779 | 741 / 797 | 6 | 3 |
+| 5 | 177 | 874 | 1051 | 1012 / 1057 | 10 | 3 |
+| 10 | 177 | 1220 | 1396 | 1369 / 1403 | 15 | 3 |
+| 20 | 179 | 1914 | 2094 | 2070 / 2098 | 25 | 3 |
+| 50 | 181 | 4049 | 4234 | 4208 / 4235 | 55 | 3 |
+
+空闲基线（未开测试页）：**625 MB**（主进程 149 / 引擎 476）
+
+关闭全部标签页后（等待 5 秒）：**798 MB**（780 / 798 / 808）
+
+### 13.5 QtWebEngine
+
+### qtwebengine
+
+引擎版本：6.8.3　测试页面：medium（medium.html）
+
+| 页面数 | 主进程 WS (MB) | 引擎子进程 (MB) | 进程组总计 (MB) | 最小 / 最大 | 引擎进程数 | 轮数 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 297 | 204 | 519 | 501 / 525 | 1 | 3 |
+| 5 | 314 | 460 | 783 | 755 / 787 | 5 | 3 |
+| 10 | 321 | 802 | 1128 | 1099 / 1141 | 10 | 3 |
+| 20 | 331 | 1474 | 1797 | 1796 / 1839 | 20 | 3 |
+| 50 | 365 | 3503 | 3865 | 3862 / 3876 | 50 | 3 |
+
+空闲基线（未开测试页）：**455 MB**（主进程 284 / 引擎 171）
+
+关闭全部标签页后（等待 5 秒）：**510 MB**（524 / 498 / 510）
+
+### 13.6 Findings
+
+* **Roughly 70 MB per tab**: WebView2 grows ~3.4 GB from 1 to 50 tabs, QtWebEngine ~3.3 GB;
+  the marginal cost per tab is nearly identical (68–70 MB);
+* **Different fixed overhead**: idle QtWebEngine sits at ~455 MB vs ~625 MB for WebView2,
+  because WebView2 carries the whole Edge shared-process set (GPU/network/storage/crashpad)
+  in exchange for H.264/AAC hardware decoding and better site compatibility;
+* **50 tabs is usable**: both engines completed the 50-tab tier on this 32 GB machine
+  without a single renderer crash or aborted tier;
+* **Memory is reclaimed after closing**: WebView2 drops from 4.2 GB back to ~0.8 GB,
+  QtWebEngine from 3.9 GB back to ~0.5 GB — the remainder is a resident pool, not a leak;
+* **The main process stays flat**: at 50 tabs it only moves from ~170 MB to ~182 MB (WebView2)
+  or ~305 MB to ~365 MB (QtWebEngine); the memory goes to renderers.
+
+---
+
+## 14. Changelog
 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
@@ -2115,7 +2380,7 @@ The complete history for 1.7.1 down to 1.0.1 is in the Chinese section above and
 
 ---
 
-## 14. Open-source projects used
+## 15. Open-source projects used
 
 This project builds on the following open-source projects; thanks to their authors and communities
 for their generosity:
@@ -2143,7 +2408,7 @@ Additional notes:
 * This project is released under the **MIT licence** (see [LICENSE](LICENSE)), which is compatible
   with the licences of the dependencies listed above.
 
-## 15. Disclaimer
+## 16. Disclaimer
 
 * This project is for learning and personal use only; please comply with your local laws and
   regulations and with the terms of service of the sites you visit;
@@ -2153,7 +2418,7 @@ Additional notes:
   is determined by that project; this project makes no guarantee whatsoever about the availability of
   any specific piece of Flash content.
 
-## 16. Licence
+## 17. Licence
 
 This project is released under the **MIT licence**:
 

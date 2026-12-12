@@ -42,12 +42,22 @@ def ink(pixmap) -> int:
 
 class ThemeRegistryTests(unittest.TestCase):
     def test_theme_count_and_order(self) -> None:
-        self.assertEqual(len(theme.THEME_ORDER), 7)
+        """v1.7.8：Win7 / Win8.1 / Win10 已移除，只剩四套主题。"""
+        self.assertEqual(len(theme.THEME_ORDER), 4)
         self.assertEqual(
             theme.THEME_ORDER,
-            ["xp", "win98", "win7", "win81", "win10", "harmony", "cat"],
+            ["xp", "win2000", "harmony", "cat"],
         )
         self.assertEqual(sorted(theme.THEMES), sorted(theme.THEME_ORDER))
+
+    def test_removed_windows_themes_fall_back_to_harmony(self) -> None:
+        """旧配置里的三套 Windows 主题必须平滑迁移，不能崩也不能变成未知主题。"""
+        for old in ("win7", "win81", "win10"):
+            with self.subTest(theme=old):
+                self.assertNotIn(old, theme.THEMES)
+                self.assertNotIn(old, theme.THEME_ORDER)
+                self.assertEqual(theme.REMOVED_THEMES.get(old), "harmony")
+                self.assertEqual(theme.spec_for(old).id, "harmony")
 
     def test_win11_removed_and_falls_back_to_cat(self) -> None:
         self.assertNotIn("win11", theme.THEMES)
@@ -90,23 +100,24 @@ class NavStyleFieldTests(unittest.TestCase):
                 self.assertGreaterEqual(spec.nav_hover_alpha, 0)
 
     def test_classic_themes_show_text_labels(self) -> None:
-        """XP / 98 保留"图标 + 文字"的经典布局，其余主题为纯图标。"""
-        for tid in ("xp", "win98"):
+        """XP / 2000 保留"图标 + 文字"的经典布局，其余主题为纯图标。"""
+        for tid in ("xp", "win2000"):
             self.assertTrue(theme.THEMES[tid].nav_show_text, tid)
-        for tid in ("win7", "win81", "win10", "harmony", "cat"):
+        for tid in ("harmony", "cat"):
             self.assertFalse(theme.THEMES[tid].nav_show_text, tid)
 
     def test_expected_styles_per_theme(self) -> None:
         expected = {
-            "xp": "classic", "win98": "classic", "win7": "aero", "win81": "flat",
-            "win10": "modern", "harmony": "harmony", "cat": "fluent",
+            "xp": "classic", "win2000": "classic",
+            "harmony": "harmony", "cat": "fluent",
         }
         for tid, style in expected.items():
             self.assertEqual(theme.THEMES[tid].nav_style, style, tid)
 
-    def test_only_win7_and_cat_use_joined_nav_group(self) -> None:
+    def test_only_cat_uses_joined_nav_group(self) -> None:
+        """v1.7.8 之后只剩哈基米把后退/前进做成连体胶囊。"""
         joined = [tid for tid in theme.THEME_ORDER if theme.THEMES[tid].nav_group == "split"]
-        self.assertEqual(joined, ["win7", "cat"])
+        self.assertEqual(joined, ["cat"])
 
 
 class IconRenderingTests(unittest.TestCase):
@@ -147,12 +158,12 @@ class IconRenderingTests(unittest.TestCase):
     def test_cache_is_keyed_by_style(self) -> None:
         icons.clear_cache()
         first = icons.pixmap("back", 24, "classic")
-        second = icons.pixmap("back", 24, "modern")
+        second = icons.pixmap("back", 24, "harmony")
         self.assertNotEqual(first.toImage(), second.toImage())
         self.assertEqual(len(icons._CACHE), 0, "pixmap() 不走缓存")  # noqa: SLF001
 
         icons.icon("back", 24, "classic")
-        icons.icon("back", 24, "modern")
+        icons.icon("back", 24, "harmony")
         self.assertEqual(len(icons._CACHE), 2, "icon() 应按 (名称, 尺寸, 风格) 缓存")  # noqa: SLF001
 
     def test_default_style_follows_current_theme(self) -> None:
@@ -188,7 +199,10 @@ class StylesheetTests(unittest.TestCase):
                 self.assertIn("QToolButton#navButton:disabled", qss)
 
     def test_joined_group_styles_present_where_used(self) -> None:
-        for tid in ("win7", "cat"):
+        """只有 nav_group="split" 的主题才需要连体样式；v1.7.8 后只剩哈基米。"""
+        joined = [tid for tid in theme.THEME_ORDER if theme.THEMES[tid].nav_group == "split"]
+        self.assertEqual(joined, ["cat"])
+        for tid in joined:
             qss = theme.stylesheet(theme.THEMES[tid])
             self.assertIn('navPos="first"', qss, tid)
             self.assertIn('navPos="last"', qss, tid)

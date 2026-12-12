@@ -75,6 +75,10 @@ class MainWindow(XPWindow):
     ) -> None:
         super().__init__(title=APP_NAME, icon=icons.app_icon())
         self.config = config
+        #: 统一主题管理（v1.7.8）：解析 / 后端选择 / 失败回退都在里面
+        from .theming import ThemeManager
+
+        self.theme_manager = ThemeManager(config, self)
         self.bookmarks = bookmarks
         self.initial_url = (initial_url or "").strip() or None
         self.engine_id = engine_id or resolve_engine(str(config.get("engine") or "auto"))
@@ -199,7 +203,7 @@ class MainWindow(XPWindow):
         self.act_incognito = QAction(icons.icon("incognito", 22), tr("无痕"), self)
         self.act_incognito.setCheckable(True)
         self.act_settings = QAction(icons.icon("settings", 22), tr("设置"), self)
-        #: 其余工具栏按钮：图标同样跟随系统风格（Win10/鸿蒙/哈基米改为线描）
+        #: 其余工具栏按钮：图标同样跟随系统风格（鸿蒙/哈基米改为线描）
         self._tool_actions = (
             (self.act_go, "go"),
             (self.act_star, "star_add"),
@@ -516,10 +520,11 @@ class MainWindow(XPWindow):
         self.act_mark_ad.triggered.connect(self.mark_ad_element)
         self.act_ad_rules = QAction(icons.icon("settings", 16), tr("广告屏蔽规则(R)..."), self)
         self.act_ad_rules.triggered.connect(self.open_ad_rules)
-        self.act_flash_compat = QAction(icons.icon("globe", 16), tr("Flash 兼容（Ruffle，无广告）(F)"), self)
+        self.act_flash_compat = QAction(icons.icon("globe", 16), tr("Flash 兼容（Ruffle）(F)"), self)
         self.act_flash_compat.setCheckable(True)
         self.act_flash_compat.setToolTip(
-            tr("用开源 Ruffle 模拟器运行 Flash 内容（4399 小游戏等），无广告、无需装 Flash 插件")
+            tr("用开源 Ruffle 尝试运行 Flash 内容（无广告、无需装 Flash 插件）；"
+               "兼容性有限，Flash 游戏极少能正常运行，不保证可用")
         )
         self.act_flash_compat.toggled.connect(self.toggle_flash_compat)
         tools_menu.addAction(self.act_mark_ad)
@@ -1914,19 +1919,16 @@ class MainWindow(XPWindow):
         self.lbl_status.setText(tr("已切换到深色模式") if enabled else tr("已切换到浅色模式"))
 
     def apply_theme_from_config(self) -> None:
-        """按当前配置重新生成并应用主题（不动配置）。"""
-        spec = theme.spec_for(
-            str(self.config.get("ui_theme") or theme.DEFAULT_THEME),
-            str(self.config.get("ui_mode") or "light"),
-            str(self.config.get("ui_accent") or ""),
-        )
-        theme.set_current(spec)
-        app = QApplication.instance()
-        if app is not None:
-            theme.apply_theme(app, spec)
+        """按当前配置重新生成并应用主题（不动配置）。
+
+        v1.7.8 起统一走 :class:`litebrowser.theming.ThemeManager`：
+        主题解析、后端选择（经典 / qt-material）与失败回退都收口在那里，
+        这里只负责刷新自绘控件。
+        """
+        spec = self.theme_manager.apply_from_config(QApplication.instance())
         if hasattr(self, "act_dark_mode"):
             self.act_dark_mode.blockSignals(True)
-            self.act_dark_mode.setChecked(spec.dark)
+            self.act_dark_mode.setChecked(bool(getattr(spec, "dark", False)))
             self.act_dark_mode.blockSignals(False)
         self.refresh_theme()
 
@@ -1950,8 +1952,8 @@ class MainWindow(XPWindow):
         """按主题重排导航按钮：图标风格 / 尺寸 / 是否带文字 / 连体分组。
 
         各系统的浏览器在这几颗按钮上的做法差别很大，这里尽量贴近真实：
-        XP/98 图标带文字，Win7 后退前进连成一体，8.1 无圆角，10 图标更大，
-        鸿蒙用圆形悬停底，哈基米（Win11 风格）用猫爪图标 + 胶囊悬停。
+        XP / 2000 图标带文字；鸿蒙用圆形悬停底；哈基米用猫爪图标 + 胶囊悬停
+        （后退/前进连体）。
         """
         if not hasattr(self, "toolbar"):
             return
@@ -1983,7 +1985,7 @@ class MainWindow(XPWindow):
                     continue
                 button.setObjectName("navButton")
                 button.setProperty("navStyle", style)
-                # 后退/前进是否连体（Win7 的 IE、哈基米分别有自己的连体样式）
+                # 后退/前进是否连体（哈基米使用胶囊连体样式）
                 if action is self.act_back and group == "split":
                     button.setProperty("navPos", "first")
                 elif action is self.act_forward and group == "split":

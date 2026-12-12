@@ -1,0 +1,5 @@
+# 仅开发/测试期需要，不随程序分发
+-r requirements.txt
+pytest>=8
+ruff>=0.6
+psutil>=7       # tests/performance 内存基准测试用

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>基准页面 C · 较复杂</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 13px "Microsoft YaHei", sans-serif; margin: 0; color: #222; background: #f4f6f9; }
+  header { background: #0f2d52; color: #fff; padding: 12px 20px; position: sticky; top: 0; z-index: 5; }
+  header h1 { margin: 0; font-size: 18px; }
+  main { padding: 16px 20px 60px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .card { flex: 1 1 220px; background: #fff; border: 1px solid #dde3ea; border-radius: 10px; padding: 12px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; color: #0f2d52; }
+  .chart { height: 96px; position: relative; background: #f8fafc; border-radius: 6px; overflow: hidden; }
+  .bar { position: absolute; bottom: 0; width: 10px; background: linear-gradient(#4C9BF7, #1f6fd0); border-radius: 2px 2px 0 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; background: #fff; }
+  th, td { border: 1px solid #dde3ea; padding: 5px 8px; font-size: 12px; text-align: left; }
+  th { background: #eef3f9; position: sticky; top: 48px; }
+  tr:nth-child(even) td { background: #fafcfe; }
+  .tile { width: 28px; height: 28px; border-radius: 6px; display: inline-block; margin: 2px; }
+  .scrollbox { height: 180px; overflow: auto; border: 1px solid #dde3ea; border-radius: 8px; background: #fff; padding: 10px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header><h1>基准页面 C —— 较复杂</h1></header>
+<main>
+  <p>包含：大量 DOM（约 1500 个元素）、40 个内联 SVG 图表、200 行表格、
+     周期动画与小数据更新。用于测量"重内容页"的开销。</p>
+
+  <div class="row" id="cards"></div>
+
+  <table id="tbl">
+    <thead>
+      <tr><th>#</th><th>名称</th><th>数值</th><th>状态</th><th>时间</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div class="scrollbox" id="tiles"></div>
+</main>
+<script>
+  (function () {
+    var cards = document.getElementById('cards');
+    for (var c = 0; c < 6; c++) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      var chart = document.createElement('div');
+      chart.className = 'chart';
+      for (var b = 0; b < 12; b++) {
+        var bar = document.createElement('div');
+        bar.className = 'bar';
+        bar.style.left = (b * 14 + 4) + 'px';
+        bar.style.height = (10 + ((b * 37 + c * 11) % 70)) + 'px';
+        chart.appendChild(bar);
+      }
+      card.innerHTML = '<h3>图表 ' + (c + 1) + '</h3>';
+      card.appendChild(chart);
+      cards.appendChild(card);
+    }
+
+    var tbody = document.querySelector('#tbl tbody');
+    var frag = document.createDocumentFragment();
+    for (var r = 1; r <= 200; r++) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + r + '</td><td>项目 ' + r + '</td><td>' +
+        ((r * 17) % 997) + '</td><td>' + (r % 3 === 0 ? '待处理' : '正常') + '</td><td>' +
+        new Date(Date.now() - r * 60000).toLocaleTimeString() + '</td>';
+      frag.appendChild(tr);
+    }
+    tbody.appendChild(frag);
+
+    var tiles = document.getElementById('tiles');
+    var tileFrag = document.createDocumentFragment();
+    for (var t = 0; t < 400; t++) {
+      var d = document.createElement('div');
+      d.className = 'tile';
+      var hue = (t * 7) % 360;
+      d.style.background = 'hsl(' + hue + ', 62%, 72%)';
+      tileFrag.appendChild(d);
+    }
+    tiles.appendChild(tileFrag);
+
+    // 周期更新：每秒改一批单元格，制造持续渲染压力
+    var n = 0;
+    setInterval(function () {
+      n += 1;
+      var rows = tbody.children;
+      for (var i = 0; i < 20; i++) {
+        var idx = (n * 20 + i) % rows.length;
+        var cell = rows[idx].children[2];
+        cell.textContent = String((n * 31 + i * 7) % 997);
+      }
+      document.title = '基准页面 C · 较复杂 (' + n + ')';
+    }, 1000);
+  })();
+</script>
+</body>
+</html>

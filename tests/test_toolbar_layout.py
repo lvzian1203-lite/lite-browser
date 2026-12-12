@@ -128,9 +128,9 @@ class EnglishToolbarLayoutTests(unittest.TestCase):
         host = _host_with("xp")
         self.assertEqual(host.toolbar.toolButtonStyle(), Qt.ToolButtonTextBesideIcon)
 
-    def test_chinese_win98_keeps_text(self) -> None:
+    def test_chinese_win2000_keeps_text(self) -> None:
         i18n.set_language("zh_CN")
-        host = _host_with("win98")
+        host = _host_with("win2000")
         self.assertEqual(host.toolbar.toolButtonStyle(), Qt.ToolButtonTextBesideIcon)
 
     def test_modern_themes_unaffected(self) -> None:
@@ -146,7 +146,7 @@ class EnglishToolbarLayoutTests(unittest.TestCase):
         """关键：修法是改显示风格，不能删/藏任何 action。"""
         counts = {}
         for lang in ("zh_CN", "en"):
-            for theme_id in ("xp", "win98", "win7", "win10", "harmony", "cat"):
+            for theme_id in ("xp", "win2000", "harmony", "cat"):
                 with self.subTest(lang=lang, theme=theme_id):
                     i18n.set_language(lang)
                     host = _host_with(theme_id)

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>基准页面 B · 中等复杂度</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 14px "Microsoft YaHei", sans-serif; margin: 0; color: #222; background: #fafafa; }
+  header { background: #2b579a; color: #fff; padding: 14px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  main { padding: 20px 24px; max-width: 900px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .cell { background: #fff; border: 1px solid #e2e2e2; border-radius: 8px; padding: 10px; }
+  .cell b { display: block; margin-bottom: 6px; color: #2b579a; }
+  .list { margin: 18px 0; padding: 0; list-style: none; }
+  .list li { padding: 8px 12px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
+  .list li:hover { background: #f0f6ff; }
+  button { padding: 6px 14px; border: 1px solid #2b579a; background: #fff; color: #2b579a; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #2b579a; color: #fff; }
+  .badge { display: inline-block; min-width: 26px; text-align: center; padding: 1px 6px; border-radius: 10px; background: #e8eef8; color: #2b579a; font-size: 12px; }
+</style>
+</head>
+<body>
+<header><h1>基准页面 B —— 中等复杂度</h1></header>
+<main>
+  <p>包含：常规网页布局（header / grid / list）、20 个内联 SVG 图形、若干交互脚本。
+     用于测量"典型内容页"的开销。</p>
+
+  <div class="grid" id="grid"></div>
+
+  <ul class="list" id="list"></ul>
+
+  <p>
+    <button id="btn">点击计数：<span class="badge" id="n">0</span></button>
+  </p>
+</main>
+<script>
+  (function () {
+    var grid = document.getElementById('grid');
+    for (var i = 0; i < 4; i++) {
+      var cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.innerHTML = '<b>模块 ' + (i + 1) + '</b>' +
+        '<svg width="100%" height="48" viewBox="0 0 120 48" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect x="0" y="8" width="120" height="32" rx="6" fill="#EAF1FB" stroke="#C7D8F0"/>' +
+        '<circle cx="' + (20 + i * 8) + '" cy="24" r="8" fill="#2b579a" opacity="0.7"/>' +
+        '</svg>';
+      grid.appendChild(cell);
+    }
+
+    var list = document.getElementById('list');
+    for (var j = 0; j < 16; j++) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span>条目 ' + (j + 1) + ' —— 一些说明文字</span>' +
+        '<span class="badge">' + (j * 7 % 23) + '</span>';
+      list.appendChild(li);
+    }
+
+    var n = 0;
+    var out = document.getElementById('n');
+    document.getElementById('btn').addEventListener('click', function () {
+      n += 1;
+      out.textContent = String(n);
+    });
+
+    // 少量周期任务，模拟真实页面的持续活动
+    var tick = 0;
+    setInterval(function () {
+      tick += 1;
+      document.title = '基准页面 B · 中等复杂度 (' + tick + ')';
+    }, 1000);
+  })();
+</script>
+</body>
+</html>

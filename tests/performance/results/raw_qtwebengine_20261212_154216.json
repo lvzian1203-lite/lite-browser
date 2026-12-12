@@ -1,0 +1,644 @@
+{
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.14",
+    "pyside6": "6.8.3",
+    "qt": "6.8.3",
+    "engine": "qtwebengine",
+    "app_version": "1.7.7",
+    "cpu": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "physical_memory_gb": 31.8,
+    "timestamp": "2026-12-12T15:36:40",
+    "qtwebengine": "6.8.3"
+  },
+  "page": {
+    "name": "medium",
+    "file": "C:\\Users\\30471\\Documents\\deepseek-harness\\default-workspace\\repo\\tests\\performance\\test_pages\\medium.html",
+    "url": "file:///C:/Users/30471/Documents/deepseek-harness/default-workspace/repo/tests/performance/test_pages/medium.html"
+  },
+  "idle": {
+    "main_rss": 297943040,
+    "main_private": 292352000,
+    "engine_rss": 179294208,
+    "other_rss": 0,
+    "total_rss": 477237248,
+    "engine_process_count": 1,
+    "other_process_count": 0,
+    "raw": [
+      {
+        "main_rss": 297881600,
+        "engine_rss": 159342592,
+        "other_rss": 0,
+        "total_rss": 457224192
+      },
+      {
+        "main_rss": 297943040,
+        "engine_rss": 179294208,
+        "other_rss": 0,
+        "total_rss": 477237248
+      },
+      {
+        "main_rss": 297959424,
+        "engine_rss": 179302400,
+        "other_rss": 0,
+        "total_rss": 477261824
+      }
+    ]
+  },
+  "closed": {
+    "round1": {
+      "main_rss": 344608768,
+      "main_private": 391008256,
+      "engine_rss": 205099008,
+      "other_rss": 0,
+      "total_rss": 549707776,
+      "engine_process_count": 1,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 348803072,
+          "engine_rss": 205099008,
+          "other_rss": 0,
+          "total_rss": 553902080
+        },
+        {
+          "main_rss": 344608768,
+          "engine_rss": 205099008,
+          "other_rss": 0,
+          "total_rss": 549707776
+        },
+        {
+          "main_rss": 344420352,
+          "engine_rss": 202711040,
+          "other_rss": 0,
+          "total_rss": 547131392
+        }
+      ]
+    },
+    "round2": {
+      "main_rss": 315219968,
+      "main_private": 418390016,
+      "engine_rss": 206516224,
+      "other_rss": 0,
+      "total_rss": 521736192,
+      "engine_process_count": 1,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 319414272,
+          "engine_rss": 206516224,
+          "other_rss": 0,
+          "total_rss": 525930496
+        },
+        {
+          "main_rss": 315219968,
+          "engine_rss": 206516224,
+          "other_rss": 0,
+          "total_rss": 521736192
+        },
+        {
+          "main_rss": 311517184,
+          "engine_rss": 206942208,
+          "other_rss": 0,
+          "total_rss": 518459392
+        }
+      ]
+    },
+    "round3": {
+      "main_rss": 324612096,
+      "main_private": 428498944,
+      "engine_rss": 209432576,
+      "other_rss": 0,
+      "total_rss": 534462464,
+      "engine_process_count": 1,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 328970240,
+          "engine_rss": 209432576,
+          "other_rss": 0,
+          "total_rss": 538402816
+        },
+        {
+          "main_rss": 324599808,
+          "engine_rss": 209432576,
+          "other_rss": 0,
+          "total_rss": 534032384
+        },
+        {
+          "main_rss": 324612096,
+          "engine_rss": 209850368,
+          "other_rss": 0,
+          "total_rss": 534462464
+        }
+      ]
+    }
+  },
+  "tiers": [
+    1,
+    5,
+    10,
+    20,
+    50
+  ],
+  "repeat": 3,
+  "stabilize_s": 12.0,
+  "runs": [
+    {
+      "main_rss": 302907392,
+      "main_private": 296460288,
+      "engine_rss": 241209344,
+      "other_rss": 0,
+      "total_rss": 544116736,
+      "engine_process_count": 1,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 302907392,
+          "engine_rss": 241201152,
+          "other_rss": 0,
+          "total_rss": 544108544
+        },
+        {
+          "main_rss": 302907392,
+          "engine_rss": 241209344,
+          "other_rss": 0,
+          "total_rss": 544116736
+        },
+        {
+          "main_rss": 302907392,
+          "engine_rss": 241217536,
+          "other_rss": 0,
+          "total_rss": 544124928
+        }
+      ],
+      "target": 1,
+      "reached": 1,
+      "elapsed_s": 13.9,
+      "round": 1
+    },
+    {
+      "main_rss": 329777152,
+      "main_private": 362676224,
+      "engine_rss": 495697920,
+      "other_rss": 0,
+      "total_rss": 825475072,
+      "engine_process_count": 5,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 329748480,
+          "engine_rss": 495697920,
+          "other_rss": 0,
+          "total_rss": 825446400
+        },
+        {
+          "main_rss": 329777152,
+          "engine_rss": 495697920,
+          "other_rss": 0,
+          "total_rss": 825475072
+        },
+        {
+          "main_rss": 329789440,
+          "engine_rss": 495697920,
+          "other_rss": 0,
+          "total_rss": 825487360
+        }
+      ],
+      "target": 5,
+      "reached": 5,
+      "elapsed_s": 15.8,
+      "round": 1
+    },
+    {
+      "main_rss": 336175104,
+      "main_private": 414482432,
+      "engine_rss": 846389248,
+      "other_rss": 0,
+      "total_rss": 1182564352,
+      "engine_process_count": 10,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 336134144,
+          "engine_rss": 845283328,
+          "other_rss": 0,
+          "total_rss": 1181417472
+        },
+        {
+          "main_rss": 336175104,
+          "engine_rss": 846389248,
+          "other_rss": 0,
+          "total_rss": 1182564352
+        },
+        {
+          "main_rss": 336179200,
+          "engine_rss": 847441920,
+          "other_rss": 0,
+          "total_rss": 1183621120
+        }
+      ],
+      "target": 10,
+      "reached": 10,
+      "elapsed_s": 16.3,
+      "round": 1
+    },
+    {
+      "main_rss": 346963968,
+      "main_private": 523395072,
+      "engine_rss": 1537404928,
+      "other_rss": 0,
+      "total_rss": 1884368896,
+      "engine_process_count": 20,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 346927104,
+          "engine_rss": 1537400832,
+          "other_rss": 0,
+          "total_rss": 1884327936
+        },
+        {
+          "main_rss": 346963968,
+          "engine_rss": 1537404928,
+          "other_rss": 0,
+          "total_rss": 1884368896
+        },
+        {
+          "main_rss": 346972160,
+          "engine_rss": 1537404928,
+          "other_rss": 0,
+          "total_rss": 1884377088
+        }
+      ],
+      "target": 20,
+      "reached": 20,
+      "elapsed_s": 18.7,
+      "round": 1
+    },
+    {
+      "main_rss": 388202496,
+      "main_private": 820871168,
+      "engine_rss": 3664777216,
+      "other_rss": 0,
+      "total_rss": 4052979712,
+      "engine_process_count": 50,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 388153344,
+          "engine_rss": 3664756736,
+          "other_rss": 0,
+          "total_rss": 4052910080
+        },
+        {
+          "main_rss": 388202496,
+          "engine_rss": 3664777216,
+          "other_rss": 0,
+          "total_rss": 4052979712
+        },
+        {
+          "main_rss": 388231168,
+          "engine_rss": 3664809984,
+          "other_rss": 0,
+          "total_rss": 4053041152
+        }
+      ],
+      "target": 50,
+      "reached": 50,
+      "elapsed_s": 28.6,
+      "round": 1
+    },
+    {
+      "main_rss": 344317952,
+      "main_private": 390840320,
+      "engine_rss": 206454784,
+      "other_rss": 0,
+      "total_rss": 550772736,
+      "engine_process_count": 1,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 344342528,
+          "engine_rss": 206462976,
+          "other_rss": 0,
+          "total_rss": 550805504
+        },
+        {
+          "main_rss": 344317952,
+          "engine_rss": 206454784,
+          "other_rss": 0,
+          "total_rss": 550772736
+        },
+        {
+          "main_rss": 344317952,
+          "engine_rss": 206454784,
+          "other_rss": 0,
+          "total_rss": 550772736
+        }
+      ],
+      "target": 1,
+      "reached": 1,
+      "elapsed_s": 13.9,
+      "round": 2
+    },
+    {
+      "main_rss": 339259392,
+      "main_private": 405876736,
+      "engine_rss": 482230272,
+      "other_rss": 0,
+      "total_rss": 821489664,
+      "engine_process_count": 5,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 339243008,
+          "engine_rss": 482230272,
+          "other_rss": 0,
+          "total_rss": 821473280
+        },
+        {
+          "main_rss": 339259392,
+          "engine_rss": 482230272,
+          "other_rss": 0,
+          "total_rss": 821489664
+        },
+        {
+          "main_rss": 339259392,
+          "engine_rss": 482230272,
+          "other_rss": 0,
+          "total_rss": 821489664
+        }
+      ],
+      "target": 5,
+      "reached": 5,
+      "elapsed_s": 15.8,
+      "round": 2
+    },
+    {
+      "main_rss": 356294656,
+      "main_private": 460251136,
+      "engine_rss": 840462336,
+      "other_rss": 0,
+      "total_rss": 1196756992,
+      "engine_process_count": 10,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 356257792,
+          "engine_rss": 839270400,
+          "other_rss": 0,
+          "total_rss": 1195528192
+        },
+        {
+          "main_rss": 356294656,
+          "engine_rss": 840462336,
+          "other_rss": 0,
+          "total_rss": 1196756992
+        },
+        {
+          "main_rss": 356294656,
+          "engine_rss": 841564160,
+          "other_rss": 0,
+          "total_rss": 1197858816
+        }
+      ],
+      "target": 10,
+      "reached": 10,
+      "elapsed_s": 16.3,
+      "round": 2
+    },
+    {
+      "main_rss": 376676352,
+      "main_private": 557973504,
+      "engine_rss": 1551581184,
+      "other_rss": 0,
+      "total_rss": 1928257536,
+      "engine_process_count": 20,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 376635392,
+          "engine_rss": 1551577088,
+          "other_rss": 0,
+          "total_rss": 1928212480
+        },
+        {
+          "main_rss": 376676352,
+          "engine_rss": 1551581184,
+          "other_rss": 0,
+          "total_rss": 1928257536
+        },
+        {
+          "main_rss": 376680448,
+          "engine_rss": 1551581184,
+          "other_rss": 0,
+          "total_rss": 1928261632
+        }
+      ],
+      "target": 20,
+      "reached": 20,
+      "elapsed_s": 18.7,
+      "round": 2
+    },
+    {
+      "main_rss": 382607360,
+      "main_private": 852594688,
+      "engine_rss": 3681329152,
+      "other_rss": 0,
+      "total_rss": 4063936512,
+      "engine_process_count": 50,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 382607360,
+          "engine_rss": 3681329152,
+          "other_rss": 0,
+          "total_rss": 4063936512
+        },
+        {
+          "main_rss": 382623744,
+          "engine_rss": 3681329152,
+          "other_rss": 0,
+          "total_rss": 4063952896
+        },
+        {
+          "main_rss": 382513152,
+          "engine_rss": 3681361920,
+          "other_rss": 0,
+          "total_rss": 4063875072
+        }
+      ],
+      "target": 50,
+      "reached": 50,
+      "elapsed_s": 28.6,
+      "round": 2
+    },
+    {
+      "main_rss": 311521280,
+      "main_private": 414695424,
+      "engine_rss": 214040576,
+      "other_rss": 0,
+      "total_rss": 525561856,
+      "engine_process_count": 1,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 311517184,
+          "engine_rss": 214048768,
+          "other_rss": 0,
+          "total_rss": 525565952
+        },
+        {
+          "main_rss": 311521280,
+          "engine_rss": 214040576,
+          "other_rss": 0,
+          "total_rss": 525561856
+        },
+        {
+          "main_rss": 311521280,
+          "engine_rss": 203685888,
+          "other_rss": 0,
+          "total_rss": 515207168
+        }
+      ],
+      "target": 1,
+      "reached": 1,
+      "elapsed_s": 13.9,
+      "round": 3
+    },
+    {
+      "main_rss": 309403648,
+      "main_private": 430600192,
+      "engine_rss": 482705408,
+      "other_rss": 0,
+      "total_rss": 792109056,
+      "engine_process_count": 5,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 309403648,
+          "engine_rss": 482705408,
+          "other_rss": 0,
+          "total_rss": 792109056
+        },
+        {
+          "main_rss": 309403648,
+          "engine_rss": 482705408,
+          "other_rss": 0,
+          "total_rss": 792109056
+        },
+        {
+          "main_rss": 309403648,
+          "engine_rss": 482705408,
+          "other_rss": 0,
+          "total_rss": 792109056
+        }
+      ],
+      "target": 5,
+      "reached": 5,
+      "elapsed_s": 15.7,
+      "round": 3
+    },
+    {
+      "main_rss": 315785216,
+      "main_private": 482791424,
+      "engine_rss": 836706304,
+      "other_rss": 0,
+      "total_rss": 1152491520,
+      "engine_process_count": 10,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 315785216,
+          "engine_rss": 835612672,
+          "other_rss": 0,
+          "total_rss": 1151397888
+        },
+        {
+          "main_rss": 315785216,
+          "engine_rss": 836706304,
+          "other_rss": 0,
+          "total_rss": 1152491520
+        },
+        {
+          "main_rss": 315785216,
+          "engine_rss": 837804032,
+          "other_rss": 0,
+          "total_rss": 1153589248
+        }
+      ],
+      "target": 10,
+      "reached": 10,
+      "elapsed_s": 16.3,
+      "round": 3
+    },
+    {
+      "main_rss": 337010688,
+      "main_private": 579350528,
+      "engine_rss": 1546018816,
+      "other_rss": 0,
+      "total_rss": 1883029504,
+      "engine_process_count": 20,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 336986112,
+          "engine_rss": 1546014720,
+          "other_rss": 0,
+          "total_rss": 1883000832
+        },
+        {
+          "main_rss": 337010688,
+          "engine_rss": 1546018816,
+          "other_rss": 0,
+          "total_rss": 1883029504
+        },
+        {
+          "main_rss": 337018880,
+          "engine_rss": 1546018816,
+          "other_rss": 0,
+          "total_rss": 1883037696
+        }
+      ],
+      "target": 20,
+      "reached": 20,
+      "elapsed_s": 18.7,
+      "round": 3
+    },
+    {
+      "main_rss": 376516608,
+      "main_private": 862978048,
+      "engine_rss": 3673120768,
+      "other_rss": 0,
+      "total_rss": 4049645568,
+      "engine_process_count": 50,
+      "other_process_count": 0,
+      "raw": [
+        {
+          "main_rss": 376471552,
+          "engine_rss": 3673120768,
+          "other_rss": 0,
+          "total_rss": 4049592320
+        },
+        {
+          "main_rss": 376516608,
+          "engine_rss": 3673149440,
+          "other_rss": 0,
+          "total_rss": 4049666048
+        },
+        {
+          "main_rss": 376532992,
+          "engine_rss": 3673112576,
+          "other_rss": 0,
+          "total_rss": 4049645568
+        }
+      ],
+      "target": 50,
+      "reached": 50,
+      "elapsed_s": 28.7,
+      "round": 3
+    }
+  ],
+  "aborted_at": null
+}

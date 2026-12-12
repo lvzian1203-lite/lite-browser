@@ -4,10 +4,9 @@
 
 ============  ==========================================================
 ``xp``        Windows XP (Luna) —— 蓝色渐变标题栏、圆角、立体按钮
-``win98``     Windows 98/2000 经典 —— 灰色 3D 控件、深蓝直角标题栏
-``win7``      Windows 7 (Aero) —— 浅蓝通透标题栏、柔和圆角
-``win81``     Windows 8.1 —— 扁平纯色标题栏、直角、扁平按钮
-``win10``     Windows 10 —— 极简扁平，标题栏与窗口同色 + 强调色底边
+``win2000``   Windows 2000 —— 灰色 3D 控件、深蓝渐变标题栏、方正边框
+``harmony``   HarmonyOS —— 鸿蒙蓝、圆角、柔和层次
+``cat``       哈基米猫猫 —— 奶油白 / 浅粉 / 暖黄，猫爪与猫耳装饰
 ============  ==========================================================
 
 颜色全部由 :class:`ThemeSpec` 描述，QSS 与自绘控件（标题栏、窗口边框）
@@ -54,6 +53,7 @@ class ThemeSpec:
     caption_side: str = "right"           # 标题栏按钮位置：right | left（macOS 风格）
     caption_badge: str = ""               # 标题栏前缀图案："" | "paw"（哈基米 UI）
     title_align: str = "left"             # 标题文字对齐：left | center
+    caption_height: int = 28              # 标题栏高度（px）
 
     # 窗口
     face: str = "#ECE9D8"
@@ -140,110 +140,35 @@ XP = ThemeSpec(
     text_dim="#4A4A4A", text_disabled="#8A8A8A",
 )
 
-WIN98 = ThemeSpec(
-    id="win98",
-    name="Windows 98 / 2000 经典",
+WIN2000 = ThemeSpec(
+    id="win2000",
+    name="Windows 2000",
+    # 经典外观：图标 + 文字、直角、无悬停底色
     nav_style="classic", nav_icon_size=22,
     nav_show_text=True, nav_radius=0, nav_group="plain",
     nav_height=0, nav_hover_alpha=0,
+    # Windows 2000 的标题栏是"深蓝 → 亮蓝"的横向渐变，和 XP 的竖向三段渐变
+    # 明显不同；配合方正边框与灰色 3D 控件，与 XP 一眼就能分开。
     caption_style="classic",
-    caption_top="#000080", caption_mid="#000080", caption_bottom="#1084D0",
-    caption_inactive_top="#808080", caption_inactive_bottom="#808080",
-    caption_inactive_text="#D4D0C8", caption_highlight=False,
+    caption_top="#0A246A", caption_mid="#2C5FA8", caption_bottom="#A6CAF0",
+    caption_inactive_top="#808080", caption_inactive_bottom="#C0C0C0",
+    caption_inactive_text="#E8E8E8", caption_highlight=False,
+    caption_height=26,
     face="#D4D0C8", face_alt="#E4E0D8", border="#404040", rounded=0,
-    text_dim="#3F3F3F",
-    field_border="#808080", highlight="#000080",
+    text="#000000", text_dim="#3F3F3F", text_disabled="#808080",
+    field_bg="#FFFFFF", field_border="#808080", highlight="#0A246A",
     menu_bg="#D4D0C8", menu_border="#404040",
     hot_top="#E8E5DF", hot_bottom="#D4D0C8", hot_border="#808080",
-    button_top="#E8E5DF", button_mid="#D4D0C8", button_bottom="#D4D0C8",
-    button_border="#404040", button_hover_top="#F0EDE7", button_hover_bottom="#DCD8D0",
-    button_pressed="#C0BCB4", button_disabled_bg="#D4D0C8",
+    # 3D 凸起按钮：左上亮、右下暗
+    button_top="#F2F0EC", button_mid="#DCD8D0", button_bottom="#B8B4AC",
+    button_border="#404040", button_hover_top="#F8F6F2", button_hover_bottom="#E4E0D8",
+    button_pressed="#A8A49C", button_disabled_bg="#D4D0C8",
     button_disabled_border="#9A9A9A",
     tab_bg_top="#D4D0C8", tab_bg_bottom="#C0BCB4", tab_selected_bg="#D4D0C8",
     tab_border="#808080", statusbar_bg="#D4D0C8",
     progress_top="#B7DCA0", progress_mid="#6BC24A", progress_bottom="#3E9B34",
     scroll_bg="#D4D0C8", scroll_thumb_top="#E8E5DF", scroll_thumb_bottom="#B8B4AC",
     scroll_thumb_border="#808080",
-)
-
-WIN7 = ThemeSpec(
-    id="win7",
-    name="Windows 7 (Aero)",
-    nav_style="aero", nav_icon_size=24,
-    nav_show_text=False, nav_radius=4, nav_group="split",
-    nav_height=0, nav_hover_alpha=0,
-    caption_top="#DCEBFB", caption_mid="#B6D3F0", caption_bottom="#8CB4DE",
-    caption_text="#0A2A4A",
-    caption_inactive_top="#F2F2F2", caption_inactive_bottom="#DCDCDC",
-    caption_inactive_text="#6A6A6A",
-    face="#F0F0F0", face_alt="#F8F8F8", border="#5A7EA8", rounded=6,
-    text="#1A1A1A", text_disabled="#8F8F8F", text_dim="#4F4F4F",
-    field_border="#A5B8CE", highlight="#3C7FB1",
-    menu_bg="#F7F7F7", menu_border="#A0A0A0",
-    hot_top="#EAF3FB", hot_bottom="#CFE3F5", hot_border="#7EA8D0",
-    button_top="#FDFEFE", button_mid="#F0F4F8", button_bottom="#DCE6F0",
-    button_border="#8FA8C0", button_hover_top="#F2F9FF", button_hover_bottom="#D3E8FA",
-    button_pressed="#C6DCF0", button_disabled_bg="#F2F2F2",
-    button_disabled_border="#C4C4C4",
-    tab_bg_top="#F2F7FC", tab_bg_bottom="#DCE7F2", tab_selected_bg="#FFFFFF",
-    tab_border="#A5B8CE", statusbar_bg="#F0F0F0",
-    progress_top="#CDE9BC", progress_mid="#8CD45F", progress_bottom="#57AE3A",
-    scroll_bg="#F0F0F0", scroll_thumb_top="#FBFDFF", scroll_thumb_bottom="#C3D6E8",
-    scroll_thumb_border="#9DB6CC",
-)
-
-WIN81 = ThemeSpec(
-    id="win81",
-    name="Windows 8.1",
-    nav_style="flat", nav_icon_size=22,
-    nav_show_text=False, nav_radius=0, nav_group="plain",
-    nav_height=0, nav_hover_alpha=0,
-    caption_style="flat",
-    caption_top="#2B579A", caption_mid="#2B579A", caption_bottom="#1F4278",
-    caption_inactive_top="#C8C8C8", caption_inactive_bottom="#B4B4B4",
-    caption_inactive_text="#5A5A5A", caption_highlight=False,
-    face="#F2F2F2", face_alt="#FAFAFA", border="#1F4278", rounded=0,
-    text="#1A1A1A", text_disabled="#8F8F8F", text_dim="#4F4F4F",
-    field_border="#A9A9A9", highlight="#2B579A",
-    menu_bg="#FFFFFF", menu_border="#C0C0C0",
-    hot_top="#E8EFF8", hot_bottom="#D2E0F0", hot_border="#A8C0DC",
-    button_top="#FCFCFC", button_mid="#F4F4F4", button_bottom="#EAEAEA",
-    button_border="#ADADAD", button_hover_top="#F0F6FD", button_hover_bottom="#DCE8F6",
-    button_pressed="#D8E3F0", button_disabled_bg="#F4F4F4",
-    button_disabled_border="#CFCFCF", button_flat=True,
-    tab_bg_top="#FAFAFA", tab_bg_bottom="#E8E8E8", tab_selected_bg="#FFFFFF",
-    tab_border="#C0C0C0", statusbar_bg="#F2F2F2",
-    progress_top="#CDE9BC", progress_mid="#8CD45F", progress_bottom="#57AE3A",
-    scroll_bg="#F2F2F2", scroll_thumb_top="#FCFCFC", scroll_thumb_bottom="#C8C8C8",
-    scroll_thumb_border="#A9A9A9",
-)
-
-WIN10 = ThemeSpec(
-    id="win10",
-    name="Windows 10",
-    nav_style="modern", nav_icon_size=24,
-    nav_show_text=False, nav_radius=3, nav_group="plain",
-    nav_height=0, nav_hover_alpha=0,
-    caption_style="flat",
-    caption_top="#F3F3F3", caption_mid="#F3F3F3", caption_bottom="#F3F3F3",
-    caption_text="#1A1A1A",
-    caption_inactive_top="#FAFAFA", caption_inactive_bottom="#FAFAFA",
-    caption_inactive_text="#8A8A8A", caption_highlight=False,
-    caption_line="#0067C0",
-    face="#F3F3F3", face_alt="#FAFAFA", border="#D6D6D6", rounded=0,
-    text="#1A1A1A", text_disabled="#8F8F8F", text_dim="#4D4D4D",
-    field_border="#B8B8B8", highlight="#0067C0",
-    menu_bg="#FBFBFB", menu_border="#D0D0D0",
-    hot_top="#E9F1FB", hot_bottom="#D6E6F8", hot_border="#B0C8E0",
-    button_top="#FDFDFD", button_mid="#F5F5F5", button_bottom="#EBEBEB",
-    button_border="#C6C6C6", button_hover_top="#F2F7FD", button_hover_bottom="#DEEAF8",
-    button_pressed="#DAE6F4", button_disabled_bg="#F5F5F5",
-    button_disabled_border="#D6D6D6", button_flat=True,
-    tab_bg_top="#FAFAFA", tab_bg_bottom="#ECECEC", tab_selected_bg="#FFFFFF",
-    tab_border="#D0D0D0", statusbar_bg="#F3F3F3",
-    progress_top="#CFE9C0", progress_mid="#8ED162", progress_bottom="#5AAE3E",
-    scroll_bg="#F3F3F3", scroll_thumb_top="#FDFDFD", scroll_thumb_bottom="#CACACA",
-    scroll_thumb_border="#B8B8B8",
 )
 
 HARMONY = ThemeSpec(
@@ -306,13 +231,22 @@ CAT = ThemeSpec(
 
 THEMES: dict[str, ThemeSpec] = {
     item.id: item
-    for item in (XP, WIN98, WIN7, WIN81, WIN10, HARMONY, CAT)
+    for item in (XP, WIN2000, HARMONY, CAT)
 }
-THEME_ORDER = ["xp", "win98", "win7", "win81", "win10", "harmony", "cat"]
+THEME_ORDER = ["xp", "win2000", "harmony", "cat"]
 DEFAULT_THEME = "xp"
-#: 已移除的主题 → 回退目标（旧配置里的 mac 自动换成 xp、win11 换成 cat，
-#: 避免升级后变成未知主题；哈基米 UI 现在承载 Win11 风格）
-REMOVED_THEMES = {"mac": DEFAULT_THEME, "win11": "cat"}
+#: 已移除的主题 → 回退目标。
+#: v1.7.8 移除了 Win7 / Win8.1 / Win10 三套自绘主题，旧配置统一迁移到 HarmonyOS；
+#: 更早移除的 mac / win11 保持原有映射。
+REMOVED_THEMES = {
+    "mac": DEFAULT_THEME,
+    "win11": "cat",
+    "win7": "harmony",
+    "win81": "harmony",
+    "win10": "harmony",
+    # v1.7.8：win98 升级为 Windows 2000 主题，id 随之改名
+    "win98": "win2000",
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -358,22 +292,6 @@ def _darken(spec: ThemeSpec) -> ThemeSpec:
         scroll_thumb_border="#5A5A5A",
     )
 
-    if spec.id == "win10":
-        return replace(
-            dark,
-            caption_top="#202020", caption_mid="#202020", caption_bottom="#202020",
-            caption_text="#F0F0F0",
-            caption_inactive_top="#2A2A2A", caption_inactive_bottom="#2A2A2A",
-            caption_inactive_text="#8A8A8A",
-        )
-    if spec.id == "win7":
-        return replace(
-            dark,
-            caption_top="#3E4A57", caption_mid="#333D48", caption_bottom="#2A323B",
-            caption_text="#E8EEF5",
-            caption_inactive_top="#3A3A3A", caption_inactive_bottom="#303030",
-            caption_inactive_text="#9A9A9A",
-        )
     return replace(
         dark,
         caption_top="#1B3A6B", caption_mid="#14305C", caption_bottom="#0E2445",
@@ -477,8 +395,9 @@ def apply_theme(app, spec: ThemeSpec) -> None:
 def spec_for(theme_id: str, mode: str = "light", accent: str = "") -> ThemeSpec:
     """根据设置生成最终主题描述。
 
-    :param theme_id: xp / win98 / win7 / win81 / win10 / harmony / cat
-        （已移除的 mac 回退到 xp、win11 回退到 cat）
+    :param theme_id: xp / win2000 / harmony / cat
+        （已移除的 mac 回退到 xp；win11 回退到 cat；win7 / win81 / win10
+        自 v1.7.8 起回退到 harmony）
     :param mode: light | dark
     :param accent: 自定义边框颜色（#RRGGBB），空字符串表示使用主题默认
     """
@@ -528,7 +447,7 @@ def theme_names() -> list[tuple[str, str]]:
 
 def caption_height(spec: Optional[ThemeSpec] = None) -> int:
     t = spec or _current
-    return 30 if t.id == "win10" else 28
+    return int(getattr(t, "caption_height", 28) or 28)
 
 
 # --------------------------------------------------------------------------- #
@@ -554,7 +473,7 @@ def nav_qss(t: "ThemeSpec") -> str:
     """导航按钮（后退/前进/停止/刷新/主页）的样式：按各系统的真实做法区分。
 
     These buttons are tagged ``objectName="navButton"`` in the toolbar
-    (win7 / 哈基米 additionally wrap 后退/前进 in ``navGroup``), so this block
+    (哈基米 additionally wraps 后退/前进 in ``navGroup``), so this block
     only affects the navigation area and leaves other tool buttons alone.
     """
     from PySide6.QtGui import QColor  # 与本文件其它地方一致：延后导入 QtGui
@@ -563,70 +482,6 @@ def nav_qss(t: "ThemeSpec") -> str:
     height = t.nav_height or 0
     height_rule = f"min-height: {height}px; max-height: {height}px;" if height else ""
     style = t.nav_style
-
-    if style == "aero":
-        # Win7：玻璃质感，悬停是淡蓝渐变 + 细边框，按下更深
-        return f"""
-QToolButton#navButton {{
-    padding: 1px 5px; margin: 0px; border: 1px solid transparent;
-    border-radius: {radius}px; {height_rule}
-}}
-QToolButton#navButton:hover {{
-    border: 1px solid #8FB6DC;
-    background: {_grad("#F4FAFF", "#D6E8F8")};
-}}
-QToolButton#navButton:pressed {{
-    border: 1px solid #6E9BC6;
-    background: {_grad("#CFE2F5", "#B7D3EE")};
-}}
-QToolButton#navButton:disabled {{ color: {t.text_disabled}; }}
-QToolButton#navButton:checked {{
-    border: 1px solid #8FB6DC; background: {_grad("#E6F1FC", "#CFE3F6")};
-}}
-/* Win7 的 IE8 把"后退/前进"做成一颗左右相连的按钮 */
-QToolButton#navButton[navPos="first"] {{
-    border-top-right-radius: 0px; border-bottom-right-radius: 0px;
-    border-right: 0px; margin-right: 0px;
-}}
-QToolButton#navButton[navPos="last"] {{
-    border-top-left-radius: 0px; border-bottom-left-radius: 0px;
-    border-left: 1px solid #A8C4DE; margin-left: 0px;
-}}
-QToolButton#navButton[navPos="first"]:hover,
-QToolButton#navButton[navPos="last"]:hover {{
-    border: 1px solid #8FB6DC; background: {_grad("#F4FAFF", "#D6E8F8")};
-}}
-QToolButton#navButton[navPos="first"]:pressed,
-QToolButton#navButton[navPos="last"]:pressed {{
-    border: 1px solid #6E9BC6; background: {_grad("#CFE2F5", "#B7D3EE")};
-}}
-"""
-
-    if style == "flat":
-        # Win8.1 / IE11：无圆角，悬停是浅灰方块
-        return f"""
-QToolButton#navButton {{
-    padding: 2px 6px; margin: 0px; border: 1px solid transparent;
-    border-radius: 0px; {height_rule}
-}}
-QToolButton#navButton:hover {{ background: #E6E6E6; border: 1px solid #D0D0D0; }}
-QToolButton#navButton:pressed {{ background: #D6D6D6; border: 1px solid #B8B8B8; }}
-QToolButton#navButton:checked {{ background: #DEDEDE; border: 1px solid #C4C4C4; }}
-QToolButton#navButton:disabled {{ color: {t.text_disabled}; }}
-"""
-
-    if style == "modern":
-        # Win10 / Edge：细边框浅灰悬停，图标更大
-        return f"""
-QToolButton#navButton {{
-    padding: 2px 7px; margin: 0px 1px; border: 1px solid transparent;
-    border-radius: {radius}px; {height_rule}
-}}
-QToolButton#navButton:hover {{ background: #EDEDED; border: 1px solid #E0E0E0; }}
-QToolButton#navButton:pressed {{ background: #DCDCDC; border: 1px solid #C8C8C8; }}
-QToolButton#navButton:checked {{ background: #E4E4E4; border: 1px solid #D4D4D4; }}
-QToolButton#navButton:disabled {{ color: {t.text_disabled}; }}
-"""
 
     if style == "harmony":
         # 鸿蒙：圆形悬停底 + 淡蓝高亮
@@ -711,7 +566,7 @@ def stylesheet(spec: Optional[ThemeSpec] = None) -> str:
     t = spec or _current
     status = status_colors(t)
     nav_style_qss = nav_qss(t)
-    heading_color = "#003C74" if t.id in ("xp", "win98") else t.highlight
+    heading_color = "#003C74" if t.id in ("xp", "win2000") else t.highlight
 
     button_qss = f"""
 QPushButton {{

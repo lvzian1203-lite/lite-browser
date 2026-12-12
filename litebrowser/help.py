@@ -458,32 +458,29 @@ def sections(window=None, config=None) -> list[Topic]:
             "settings",
         ),
         Topic(
-            "flash", tr("Flash 小游戏（无广告）"),
+            "flash", tr("Flash 兼容（Ruffle）"),
             f"""
-            <p><b>先说结论</b>：Adobe Flash Player 已经在 2020 年底停止支持，
-            Chromium 内核（含本程序使用的 WebView2）从 88 版起
-            <b>彻底移除了 Flash 插件接口</b>，所以"官方 Flash"无法再装进本程序，
-            它的广告也无法通过安装插件的方式去掉。</p>
-            <p>本程序内置的是 GitHub 上开源的 <b>Ruffle</b>
+            <p><b>{tr('先说结论')}</b>{tr('：Adobe Flash Player 已经在 2020 年底停止支持，Chromium 内核（含本程序使用的 WebView2）从 88 版起 <b>彻底移除了 Flash 插件接口</b>，所以"官方 Flash"无法再装进本程序，它的广告也无法通过安装插件的方式去掉。')}</p>
+            <p style="border-left: 4px solid #C9772B; padding: 8px 12px; background: #FFF8EC;">
+            <b>{tr('关于 Flash 游戏兼容性（请先读这段）')}</b><br>
+            {tr('本程序集成了开源 Flash 插件，提供一定程度的 Flash 内容兼容能力。')}
+            {tr('根据作者实际测试，Flash 游戏仅有极小概率能够正常运行。')}
+            {tr('由于 Flash 内容及相关运行环境存在兼容性限制，本功能不保证 Flash 游戏可用，')}
+            {tr('不能视为完整的 Flash 游戏支持方案。')}</p>
+            <p>{tr('内置的是 GitHub 上开源的 Ruffle')}
             （{_ruffle_text()}，Rust 编写的 Flash 运行时，编译成 WebAssembly），
-            它能在现代内核里直接运行 Flash 内容，<b>完全没有广告</b>，
-            并且会让网页以为自己装了 Flash。</p>
+            {tr('它没有广告，并且会让网页以为自己装了 Flash——')}
+            {tr('至于内容能不能跑起来，取决于 Ruffle 对该 SWF 的支持程度。')}</p>
             <ul>
-              <li><b>开关</b>：「设置 → 网络 → Flash 兼容（Ruffle，无广告）」，默认开启；
-                  也可以点菜单「工具 → Flash 兼容」快速切换。</li>
-              <li><b>原理</b>：程序把 Ruffle 放在一个虚拟地址
-                  <code>ruffle.litebrowser.local</code> 上供网页加载，
-                  并自动把页面里指向 .swf 的地址改成由本程序代取
-                  （很多 Flash 站点不发跨域头，直接取会失败）。</li>
-              <li><b>直接玩某个 Flash 游戏</b>：如果知道 .swf 地址，
-                  直接粘到地址栏回车，程序会用内置播放器打开它。</li>
-              <li><b>4399 小游戏</b>：老游戏页（<code>/flash/数字.htm</code>）
-                  点「开始游戏」即可；注意 4399 有<b>健康系统</b>，
-                  未登录时会提示"先登录，再游戏"，这是站点要求，不是浏览器问题。</li>
-              <li><b>兼容性</b>：Ruffle 对 ActionScript 1/2 支持很好，AS3 大部分可用，
-                  但复杂 3D、部分老旧加密游戏仍可能跑不起来，
-                  这是模拟器的固有限制。</li>
-              <li><b>需要 WebView2 内核</b>：QtWebEngine 无法把本地 Ruffle 提供给网页。</li>
+              <li><b>{tr('开关')}</b>：{tr('「设置 → 网络 → Flash 兼容（Ruffle）」，默认开启；')}
+                  {tr('也可以点菜单「工具 → Flash 兼容」快速切换。')}</li>
+              <li><b>{tr('原理')}</b>{tr('：程序把 Ruffle 放在一个虚拟地址 <code>ruffle.litebrowser.local</code> 上供网页加载，并自动把页面里指向 .swf 的地址改成由本程序代取（很多 Flash 站点不发跨域头，直接取会失败）。')}</li>
+              <li><b>{tr('打开某个 .swf：如果知道 .swf 地址，')}</b>
+                  {tr('可以直接粘到地址栏回车，程序会用内置播放页尝试加载。')}</li>
+              <li><b>{tr('实际兼容情况：简单的动画与 AS1/AS2 小游戏成功率相对高一些，')}</b>
+                  {tr('AS3、依赖特定 Stage3D/3D 加速、或带加密校验的旧游戏')}
+                  {tr('基本无法运行。请不要把这一功能当作"能玩 Flash 游戏"来期待。')}</li>
+              <li>{tr('WebView2：QtWebEngine 无法把本地 Ruffle 提供给网页。')}</li>
             </ul>
             """,
             "globe",

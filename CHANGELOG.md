@@ -1,6 +1,6 @@
 # 更新日志
 
-lite browser 从 **v1.1.0086** 到 **v1.7.7** 的完整更新记录（按版本倒序）。
+lite browser 从 **v1.1.0086** 到 **v1.7.8** 的完整更新记录（按版本倒序）。
 
 > 版本号并非严格语义化版本：早期使用日期型编号（如 `1.1.0086`），
 > 自 `1.6.0` 起改为「主版本.次版本.修订号」的形式。
@@ -9,6 +9,7 @@ lite browser 从 **v1.1.0086** 到 **v1.7.7** 的完整更新记录（按版本�
 
 | 版本 | 日期 | 一句话概括 |
 | --- | --- | --- |
+| [1.7.8](#178) | 2026-12-12 | 引入 qt-material 与统一主题管理；主题精简为四套（XP / Windows 2000 / HarmonyOS / 哈基米）；新增真实内存基准测试并写入 README；修订 Flash 兼容性说明；修复 WebView2 程序集加载回退 |
 | [1.7.7](#177) | 2026-12-12 | 新增 GitHub Releases 更新检测（SHA-256 校验、不自动安装）；修复 WebMessage origin 校验、用户脚本 `@grant`/`@connect` 权限、DataVault 明文降级 |
 | [1.7.6](#176) | 2026-12-10 | 安全修复：WebView2 消息桥来源校验、GM 跨域请求改走 safefetch（堵住任意网页读取本地文件）、回包通道不可覆盖、lite: 内部命令收紧 |
 | [1.7.5](#175) | 2026-10-11 | 新增油猴脚本（userscript）支持（用户决定是否安装、导向 tampermonkey.net）；补充系统要求说明与旧系统提示 |
@@ -26,6 +27,153 @@ lite browser 从 **v1.1.0086** 到 **v1.7.7** 的完整更新记录（按版本�
 | [1.1.0086](#110086) | 2026-10-02 | 下载模块、历史记录、无痕浏览、数据加密 |
 
 > 日期为对应版本的构建 / 发布时间。
+
+---
+
+## 1.7.8
+
+发布日期：2026-12-12
+
+本版是 **UI Refactoring, Theme System, Performance Benchmark & Documentation**：
+引入 qt-material 建立统一主题管理，把主题从七套精简为四套，第一次把**真实内存
+测试数据**写进 README，并修订了 Flash 插件的兼容性说明。
+
+### 一、新增：统一主题管理（qt-material）
+
+新增 `litebrowser/theming/`：
+
+```
+theming/
+├── manager.py    ThemeManager：解析 → 选后端 → 刷 QApplication → 广播
+├── backend.py    ClassicBackend（自绘 QSS）/ MaterialBackend（qt-material）
+├── material.py   qt-material 加载、资源重定向、主色映射、失败回退
+└── overlay.py    追加在 material 之后的项目覆盖层
+```
+
+* **两种后端**：XP / Windows 2000 走完全自绘（经典控件不能被 Material 覆盖），
+  HarmonyOS / 哈基米走 qt-material + 覆盖层；
+* **资源不外溢**：qt-material 默认往 `~/.qt_material` 生成 111 个 SVG，
+  这里重定向到 `%APPDATA%\LiteBrowser\qt_material`（同时改
+  `qt_material.RESOURCES_PATH` 与 `qt_material.resources.generate.RESOURCES_PATH`）；
+* **三层回退**：导入失败 → 不走 material；应用失败 → 回退经典；经典也失败 → 保持原样式；
+* **切换不重建**：`apply()` 只改 `QApplication` 样式表与调色板，
+  **不重建引擎、标签页、下载任务或信号槽**。
+
+实测：`apply_stylesheet` 在 PySide6 6.8.3 上正常，QSS 约 30 KB；
+`density_scale` 需通过 `extra` 传入（不是函数参数）；改主色只有
+`extra={"primaryColor": ...}` 生效，写 `primary` 无效。
+
+### 二、主题：七套 → 四套
+
+**移除**：Windows 7 (Aero)、Windows 8.1、Windows 10。
+
+**保留并重做**：
+
+| 主题 | 定位 | 实现 |
+| --- | --- | --- |
+| Windows XP (Luna) | 亮蓝渐变标题栏、圆角 8px、立体按钮 | 完全自绘 |
+| **Windows 2000** | 灰色 3D 控件、深蓝**横向**渐变、直角、凹陷输入框 | 完全自绘 |
+| HarmonyOS | 鸿蒙蓝 `#007DFF`、圆角胶囊、柔和层次 | material + 覆盖层 |
+| 哈基米（猫猫） | 奶油白 / 樱花粉 `#F08FB0` / 暖黄、猫爪猫耳 | material + 覆盖层 |
+
+原 `win98` 升级为 `win2000`（id 与视觉一起改），旧配置自动迁移。
+
+**旧配置迁移**：`Config._migrate_theme()` 在 `load()` 后执行，映射表：
+
+```
+win7 / win81 / win10 → harmony
+win98                → win2000
+mac                  → xp
+win11                → cat
+未知 / 空            → xp
+```
+
+只改 `ui_theme` 一个键，其余设置原样保留，迁移后**写回磁盘**（不重复迁移）。
+
+### 三、新增：内存基准测试（真实数据）
+
+新增 `tests/performance/`：`memory_benchmark.py`（测量）、`summarize.py`（汇总）、
+三类测试页面（A 静态 / B 中等 / C 复杂）、`results/*.json` 原始数据。
+
+**方法**：真实启动程序 → 逐个打开标签并切到前台（后台标签会被 Chromium 节流，
+测出来几乎不增长）→ 每档稳定 12 秒 → 连续采样 3 次取中位数 → 每档重复 3 轮 →
+关闭全部后记录回收情况。
+
+**口径**：`psutil` 递归收集主进程的全部后代，分「主进程 / 引擎子进程 / 其它」统计 RSS，
+给出进程组总量。README 已明确说明 RSS 会重复计入共享页，不能与任务管理器直接对比。
+
+**结果（3 轮中位数，MB）**：
+
+| 页面数 | WebView2 进程组 | QtWebEngine 进程组 |
+|---:|---:|---:|
+| 1 | 779 | 519 |
+| 5 | 1051 | 783 |
+| 10 | 1396 | 1128 |
+| 20 | 2094 | 1797 |
+| 50 | 4234 | 3865 |
+
+* 每多开一页约 **68–70 MB**，两种引擎几乎一致；
+* 空闲基线 WebView2 约 625 MB、QtWebEngine 约 455 MB（Edge 多带 GPU/网络/存储/崩溃上报进程）；
+* 50 页两个引擎都能跑完，无崩溃、无失败档位；
+* 关闭后 WebView2 回落到约 798 MB、QtWebEngine 约 510 MB。
+
+### 四、修订：Flash 兼容性说明
+
+原文案把 Ruffle 描述成「Flash 小游戏网站可以直接游玩」「4399 等实测可玩」，
+与实际能力不符。本版统一改为：
+
+> 本程序集成了开源 Flash 插件，提供一定程度的 Flash 内容兼容能力。
+> 根据作者实际测试，**Flash 游戏仅有极小概率能够正常运行**。
+> 由于 Flash 内容及相关运行环境存在兼容性限制，本功能**不保证 Flash 游戏可用**，
+> 不能视为完整的 Flash 游戏支持方案。
+
+同步修改的位置：设置页说明、帮助页 Flash 主题（标题改为「Flash 兼容（Ruffle）」）、
+菜单项与提示、README（中英，含更新记录里的旧表述）、CHANGELOG 旧条目加勘误。
+
+Ruffle 的 MIT / Apache-2.0 许可声明**完整保留**。
+
+### 五、修复：WebView2 程序集加载（真实缺陷）
+
+从 GitHub 下载的 zip 解压出来的 `Microsoft.Web.WebView2.Core.dll` 可能被
+.NET Framework 判定为「来自网络位置」，`Assembly.LoadFrom` 抛
+`HRESULT 0x80131515`，导致「渲染引擎启动失败」。
+
+* `_strip_motw()` 改为**原样重写文件**（比只删 `:Zone.Identifier` 更彻底）；
+* 新增 `_add_assembly_reference()`：原路径失败时，把整套运行库复制到
+  `%APPDATA%\LiteBrowser\wv2_runtime`，用**本地副本**重试。
+
+### 六、截图与文档
+
+* 新增 `tools/screenshots.py`，真实运行抓图（四主题 × 四窗口 = 16 张），
+  输出到 `docs/themes/<id>/`；
+* WebView2 是原生子窗口，`QWidget.grab()` 抓不到、`QScreen.grabWindow(winId)`
+  又返回全黑，最终改用**全屏截图 + 按窗口几何裁剪**；
+* 删除 `docs/` 里 Win7 / 8.1 / 10 / 98 / harmony / cat 六张过时截图；
+* README 主题展示区整体重写：每套主题一组主窗口 + 设置窗口，再加四套控件对照；
+* 新增 `THIRD-PARTY-NOTICES.md`，登记 qt-material（BSD-2-Clause）、Ruffle
+  （MIT / Apache-2.0）、psutil（BSD-3-Clause）等依赖的版本与许可证原文出处。
+
+### 七、测试
+
+累计 **603 个用例 / 400 个子测试**。本版新增：
+
+| 文件 | 用例 | 覆盖 |
+| --- | --- | --- |
+| `test_theme_manager.py` | 29 | 注册表、解析、后端选择、应用、失败回退 |
+| `test_theme_migration.py` | 12 | 旧主题 id 迁移、其他设置不丢、写回、坏 JSON |
+| `test_flash_disclosure.py` | 14 | 三处文案一致、禁止夸大表述、许可证保留、勘误 |
+| `test_theme_screenshots.py` | 9 | 截图存在/尺寸一致、README 无死链、旧图清理 |
+| `test_wv2_assembly_fallback.py` | 7 | 首次失败后复制副本重试、两次都失败要抛错 |
+
+同时更新 `test_ui_themes.py`（四套语义）、`test_about_style.py`、`test_toolbar_layout.py`。
+
+### 八、升级提示
+
+1. 配置格式与密钥文件格式**均未变更**，直接覆盖安装即可；
+2. 选择过 Win7 / 8.1 / 10 的用户，首次启动会自动切到 **HarmonyOS**；
+3. 选择过 Win98 的用户会切到 **Windows 2000**；
+4. HarmonyOS 与哈基米的观感由 qt-material + 覆盖层重新实现，与 v1.7.7 不同；
+5. 新增依赖 `qt-material==2.17`（打包已包含，无需用户安装）。
 
 ---
 
@@ -824,7 +972,8 @@ v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪�
 
 ### 新增
 
-* **内置无广告 Flash 运行时（Ruffle 0.6.0）**，Flash 小游戏网站可以正常游玩。
+* **内置 Flash 运行时（Ruffle 0.6.0）**。
+  > 勘误（v1.7.8）：原文写的是「Flash 小游戏网站可以正常游玩」，经复核该表述不准确。实际情况是：Ruffle 只能提供一定程度的 Flash 内容兼容能力，Flash 游戏仅有极小概率能正常运行，本功能不保证 Flash 游戏可用。
   * 官方 Flash Player（PPAPI 插件）自 Chromium 88 起被**彻底移除**，已无法集成；
     本项目改用 GitHub 开源项目 [Ruffle](https://github.com/ruffle-rs/ruffle)
     （Rust 编写的 Flash 运行时，编译为 WebAssembly）：**无需插件、没有任何广告**。

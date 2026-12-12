@@ -694,11 +694,12 @@ def _draw_cat(p: QPainter, s: float) -> None:
 # --------------------------------------------------------------------------- #
 # 每个系统的浏览器在"后退 / 前进 / 停止 / 刷新 / 主页"这几颗按钮上差异最大，
 # 这里按主题的 nav_style 各画一套，让界面在保留边框风格的同时更贴近该系统：
-#   aero    —— Win7/IE8：玻璃球高光 + 粗箭头
-#   flat    —— Win8.1/IE11：细圆环 + 扁平箭头，无渐变
-#   modern  —— Win10/Edge：Fluent 细线箭头，无外框
 #   harmony —— 鸿蒙：粗描边圆头 + 圆形悬停底
-#   paw     —— 哈基米（Win11 风格）：圆角胶囊 + 猫爪元素，同时保持功能可辨识
+#   fluent  —— 哈基米：圆角胶囊 + 猫爪元素，同时保持功能可辨识
+#   classic —— XP / 2000：彩色经典箭头（走默认绘制，不在此表）
+#
+# v1.7.8 移除了 Win7 / Win8.1 / Win10 三套主题，对应的 aero / flat / modern
+# 绘制函数已不再被调度（保留代码仅为减少本次改动面，后续版本可整体删除）。
 # 可爱风配色：肉垫是柔和的樱花粉，描边用稍深的玫红保证可辨识度
 CAT_PAW = QColor("#FF8FB8")
 CAT_PAW_DARK = QColor("#D9628F")
@@ -1079,9 +1080,6 @@ def _draw_home_paw(p: QPainter, s: float) -> None:
 # 哈基米（猫主题）在这些图标的中心再点一枚猫爪，兼顾"表意"与猫爪元素。
 def _style_accent(style: str) -> QColor:
     return {
-        "aero": QColor("#1B4F86"),
-        "flat": QColor("#2B2B2B"),
-        "modern": QColor("#3B3B3B"),
         "harmony": QColor("#007DFF"),
         "fluent": CAT_PAW_DARK,
     }.get(style, QColor("#000000"))
@@ -1218,25 +1216,12 @@ _LINE_DRAWERS = {
     "star": _line_star,
 }
 
-#: 需要用线描版本替换的主题风格（XP/98 保持彩色经典图标）
-LINE_STYLES = ("aero", "flat", "modern", "harmony", "fluent")
+#: 需要用线描版本替换的主题风格（XP / 2000 保持彩色经典图标）
+LINE_STYLES = ("harmony", "fluent")
 
 
 #: 分风格图标：style -> name -> drawer
 _STYLED_DRAWERS: dict[str, dict[str, object]] = {
-    "aero": {
-        "back": _draw_back_aero, "forward": _draw_forward_aero,
-        "stop": _draw_stop_aero, "refresh": _draw_refresh_aero, "home": _draw_home_aero,
-    },
-    "flat": {
-        "back": _draw_back_flat, "forward": _draw_forward_flat,
-        "stop": _draw_stop_flat, "refresh": _draw_refresh_flat, "home": _draw_home_flat,
-    },
-    "modern": {
-        "back": _draw_back_modern, "forward": _draw_forward_modern,
-        "stop": _draw_stop_modern, "refresh": _draw_refresh_modern,
-        "home": _draw_home_modern,
-    },
     "harmony": {
         "back": _draw_back_harmony, "forward": _draw_forward_harmony,
         "stop": _draw_stop_harmony, "refresh": _draw_refresh_harmony,

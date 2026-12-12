@@ -8,12 +8,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
+
+log = logging.getLogger(__name__)
 
 # 版本相关常量定义在零依赖的 version 模块里（供无 Qt 环境的命令行工具使用），
 # 这里重新导出，保持 ``from litebrowser.config import APP_VERSION`` 兼容。
@@ -114,7 +117,7 @@ class Config(QObject):
         # 无痕浏览
         "incognito": False,
         # 界面主题
-        "ui_theme": "xp",                # xp | win98 | win7 | win81 | win10 | harmony | cat
+        "ui_theme": "xp",                # xp | win2000 | harmony | cat
         "ui_language": "zh_CN",          # zh_CN（中文简体）| en（English）
         "ui_mode": "light",              # light | dark
         "ui_accent": "",                 # 自定义边框颜色 #RRGGBB，空 = 用主题默认
@@ -160,6 +163,27 @@ class Config(QObject):
         if isinstance(raw, dict):
             for key, value in raw.items():
                 self._data[key] = value
+        self._migrate_theme()
+
+    def _migrate_theme(self) -> None:
+        """把已被移除的主题 id 迁移到当前可用的主题，并写回配置。
+
+        v1.7.8 删除了 Win7 / Win8.1 / Win10 三套自绘主题。老用户的
+        ``settings.json`` 里可能还写着这些 id，直接读会让主题解析落到
+        未知值上。这里统一映射一次并**保存**，避免每次启动都重复迁移。
+
+        迁移只改 ``ui_theme`` 一个键，其余设置原样保留。
+        """
+        from .theme import DEFAULT_THEME, REMOVED_THEMES, THEMES
+
+        current = str(self._data.get("ui_theme") or "")
+        target = REMOVED_THEMES.get(current)
+        if target is None and current in THEMES:
+            return
+        # 未知值（含空串）也回落到默认主题，避免主题解析拿到不存在的 id
+        self._data["ui_theme"] = target or DEFAULT_THEME
+        log.info("主题配置已迁移：%r → %r", current, self._data["ui_theme"])
+        self.save()
 
     def save(self) -> None:
         try:

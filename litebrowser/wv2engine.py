@@ -256,13 +256,62 @@ def browser_version() -> str:
 
 
 def _strip_motw(folder: Path) -> None:
-    """去掉“来自网络”标记，.NET Framework 才愿意加载这些程序集。"""
+    """去掉“来自网络”标记，.NET Framework 才愿意加载这些程序集。
+
+    只删 ``:Zone.Identifier`` 备用数据流有时不够（标记可能并进了文件记录）。
+    这里再**原样重写一次文件**：新写入的字节由本进程产生，不会附带任何
+    ADS 或安全标记，是清除 MOTW 最彻底的做法。
+    """
     for path in folder.rglob("*.dll"):
         try:
             os.remove(str(path) + ":Zone.Identifier")
         except OSError as lite_exc:
             log.debug("忽略异常：%s", lite_exc)
-            pass
+        try:
+            data = path.read_bytes()
+            with open(path, "wb") as handle:
+                handle.write(data)
+        except OSError as lite_exc:
+            log.debug("重写 %s 失败（忽略）：%s", path.name, lite_exc)
+
+
+def _add_assembly_reference(clr, folder: Path, name: str) -> None:
+    """加载 WebView2 程序集，并在被判定为“来自网络”时自动改用本地副本重试。
+
+    背景：.NET Framework 的 ``Assembly.LoadFrom`` 会拒绝对“来自网络位置”的
+    程序集（``HRESULT 0x80131515``）。从 GitHub 下载 zip 解压出来的
+    ``Microsoft.Web.WebView2.Core.dll`` 常常带着这种标记，而
+    ``_strip_motw`` 删 ``Zone.Identifier`` 并不总能把它清干净
+    （标记可能已经并进文件记录/所在目录）。
+
+    这时把整套文件复制一份到程序数据目录，用**新复制出来、由本进程创建**的
+    文件重新加载——新文件天然没有“来自网络”标记，.NET Framework 就会接受。
+    只在首次失败时复制一次，之后走缓存，不会拖慢日常启动。
+    """
+    target = folder / name
+    try:
+        clr.AddReference(str(target))
+        return
+    except Exception as exc:  # noqa: BLE001 - 需要兜底，不能让启动直接失败
+        log.warning("从 %s 加载程序集失败，尝试本地副本：%s", target, exc)
+
+    cache = data_dir() / "wv2_runtime"
+    copied = cache / name
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        import shutil
+
+        for item in folder.iterdir():
+            if item.is_file():
+                shutil.copy2(item, cache / item.name)
+            elif item.is_dir():
+                shutil.copytree(item, cache / item.name, dirs_exist_ok=True)
+        log.info("已把 WebView2 运行库复制到 %s", cache)
+    except OSError as exc:
+        raise RuntimeError(f"复制 WebView2 运行库失败：{exc}") from exc
+
+    clr.AddReference(str(copied))
+    log.info("已从本地副本加载 WebView2 程序集：%s", copied)
 
 
 def _modifiers() -> tuple[bool, bool, bool]:
@@ -341,7 +390,7 @@ def load_runtime() -> tuple[bool, str]:
         _STATE["t_import"] = (_t.perf_counter() - t1) * 1000
 
         t2 = _t.perf_counter()
-        clr.AddReference(str(folder / "Microsoft.Web.WebView2.Core.dll"))
+        _add_assembly_reference(clr, folder, "Microsoft.Web.WebView2.Core.dll")
         # .NET Framework 里叫 System.Drawing，.NET (CoreCLR) 里叫 System.Drawing.Primitives
         for assembly in ("System.Drawing.Primitives", "System.Drawing"):
             try:

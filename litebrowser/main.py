@@ -233,6 +233,10 @@ def main(argv: list[str] | None = None) -> int:
     config = Config()
     # 语言必须在创建任何界面文字之前定好
     apply_language_from_config(config)
+    # v1.7.8：主题解析统一走 ThemeManager（含旧主题 id 迁移、后端选择）
+    from .theming import ThemeManager
+
+    theme_manager = ThemeManager(config)
     # 旧系统提示：当前构建要求 Windows 10+。
     # 这段只在"能跑起来但系统偏旧"的情况下才会触发（例如将来基于 Qt5 的旧系统构建）；
     # 在 Win7/8.1 上本程序根本加载不了，提示由安装程序与便携版检查脚本负责。
@@ -283,20 +287,12 @@ def main(argv: list[str] | None = None) -> int:
     app.setWindowIcon(icons.app_icon())
     # 立刻用主题调色板覆盖 Qt 的默认调色板：Windows 深色模式下默认调色板是深色的，
     # 会让未显式配色的控件（滚动区、分组框等）变成黑底，浅色主题下文字看不清。
-    theme.apply_palette(app, theme.spec_for(
-        str(config.get("ui_theme") or theme.DEFAULT_THEME),
-        str(config.get("ui_mode") or "light"),
-        str(config.get("ui_accent") or ""),
-    ))
+    spec = theme_manager.resolve()
+    theme.apply_palette(app, spec)
 
     # 1) 先确定主题（只设定对象，不下发样式表）。
     #    样式表改到界面构造完成后再一次性应用：Qt 只需对整个控件树做一次 polish，
     #    实测比构造期间逐控件 polish 快约 10 倍（约 510ms → 50ms）。
-    spec = theme.spec_for(
-        str(config.get("ui_theme") or theme.DEFAULT_THEME),
-        str(config.get("ui_mode") or "light"),
-        str(config.get("ui_accent") or ""),
-    )
     theme.set_current(spec)
     app.setWindowIcon(icons.app_icon())
 

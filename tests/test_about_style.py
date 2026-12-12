@@ -23,7 +23,7 @@ from litebrowser.dialogs import AboutPanel  # noqa: E402
 
 _app = QApplication.instance() or QApplication([])
 
-THEMES = ("xp", "win98", "win7", "win81", "win10", "harmony", "cat")
+THEMES = ("xp", "win2000", "harmony", "cat")
 
 
 def _style_line(panel: AboutPanel) -> str:

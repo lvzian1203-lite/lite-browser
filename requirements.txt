@@ -2,7 +2,10 @@ PySide6==6.8.3
 # Windows 下使用 Edge WebView2 内核（可播放 H.264/AAC 视频，如哔哩哔哩）
 # 缺少 pythonnet 时程序会自动回退到 QtWebEngine 内核
 pythonnet>=3.0.5 ; sys_platform == "win32"
-# 数据加密（书签 / 历史 / 下载记录 / 油猴 GM 数据，AES-256-GCM + DPAPI）。
-# **打包 exe 前必须安装**，否则 PyInstaller 打出的程序没有 cryptography，
-# 启动时会提示「当前环境无法启用数据加密」并退化为明文存储。
+# 数据加密（书签 / 历史 / 下载记录 / 油猴 GM 数据，AES-256-GCM + DPAPI）
+# **打包 exe 前必须安装**，否则 PyInstaller 产出的程序没有 cryptography，
+# 启动时会提示「当前环境无法启用数据加密」并退化为明文存储
 cryptography>=45
+# HarmonyOS / 哈基米两套现代主题的基础控件样式（BSD-2-Clause）
+# 自带 PyInstaller hook，themes/ 与 fonts/ 会被自动收集
+qt-material==2.17

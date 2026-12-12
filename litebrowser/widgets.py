@@ -141,7 +141,7 @@ class _CaptionButton(QAbstractButton):
             glyph = QColor("#FFFFFF")
         else:
             if flat:
-                # Win8.1 / Win10 风格：扁平无边框按钮
+                # 扁平无边框按钮（HarmonyOS / 哈基米使用）
                 base = QColor(spec.caption_top)
                 top = base.lighter(118) if hot else (base.darker(110) if down else base)
                 bottom = top
@@ -343,7 +343,7 @@ class LunaTitleBar(QWidget):
             grad.setColorAt(0.55, mid)
             grad.setColorAt(1.0, bottom)
         elif spec.caption_style == "classic":
-            # Win98：上一半深色、下一半渐变到亮色
+            # Windows 2000：上一半深色、下一半渐变到亮色
             grad.setColorAt(0.0, top)
             grad.setColorAt(0.62, top)
             grad.setColorAt(1.0, bottom)
@@ -368,7 +368,7 @@ class LunaTitleBar(QWidget):
             p.drawRect(QRectF(rect.left(), rect.top(), rect.width(), rect.height() * 0.5))
             p.setClipping(False)
 
-        # 标题栏底部强调线（Win10 / Win11 / HarmonyOS 风格）
+        # 标题栏底部强调线（HarmonyOS / 哈基米风格）
         if spec.caption_line:
             p.setPen(QPen(QColor(spec.caption_line), 2))
             p.drawLine(rect.bottomLeft(), rect.bottomRight())
@@ -384,7 +384,7 @@ class LunaTitleBar(QWidget):
                 left_pad += 22
             text_rect = rect.adjusted(left_pad, 0, -12 if spec.caption_side == "left" else -86, 0)
             font = QFont(self.font())
-            font.setBold(spec.id in ("xp", "win98", "win7"))
+            font.setBold(spec.id in ("xp", "win2000"))
             font.setPointSizeF(9.0)
             p.setFont(font)
             align = Qt.AlignVCenter | (

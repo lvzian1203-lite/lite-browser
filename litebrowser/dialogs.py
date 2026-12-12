@@ -948,14 +948,14 @@ class SettingsDialog(XPDialog):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
-        flash_box = QGroupBox(tr("Flash 兼容（Ruffle，无广告）"))
+        flash_box = QGroupBox(tr("Flash 兼容（Ruffle）"))
         flash_layout = QVBoxLayout(flash_box)
         self.check_flash = QCheckBox(
-            tr("启用 Flash 兼容：用小游戏/动画网站需要的 Flash 运行时")
+            tr("启用 Flash 内容兼容（有限支持，不保证游戏可玩）")
         )
         flash_layout.addWidget(self.check_flash)
         flash_row = QHBoxLayout()
-        self.btn_flash_test = QPushButton(tr("打开 Flash 小游戏测试(&T)"))
+        self.btn_flash_test = QPushButton(tr("打开 Flash 测试页(&T)"))
         flash_row.addWidget(self.btn_flash_test)
         flash_row.addStretch(1)
         flash_layout.addLayout(flash_row)
@@ -964,14 +964,17 @@ class SettingsDialog(XPDialog):
         self.lbl_flash.setProperty("role", "info")
         flash_layout.addWidget(self.lbl_flash)
         flash_hint = QLabel(
-            "说明：Adobe Flash Player 已在 2020 年底停止支持，Chromium 内核"
-            "（含本程序使用的 WebView2）从 88 版起<b>彻底移除了 Flash 插件接口</b>，"
+            "<b>关于兼容性：</b>本程序集成了开源 Flash 插件，提供一定程度的 "
+            "Flash 内容兼容能力。根据作者实际测试，<b>Flash 游戏仅有极小概率能够正常运行</b>。"
+            "由于 Flash 内容及相关运行环境存在兼容性限制，本功能<b>不保证 Flash 游戏可用</b>，"
+            "不能视为完整的 Flash 游戏支持方案。<br>"
+            "<b>技术背景：</b>Adobe Flash Player 已在 2020 年底停止支持，Chromium 内核"
+            "（含本程序使用的 WebView2）从 88 版起彻底移除了 Flash 插件接口，"
             "所以无法再安装官方 Flash。这里内置的是 GitHub 上开源的 "
             "<b>Ruffle</b>（Rust 写的 Flash 运行时，编译成 WebAssembly），"
-            "它能在现代内核里直接运行 Flash 内容，<b>没有广告</b>，"
-            "也会让网页以为本机装了 Flash。<br>"
-            "遇到 Flash 网站打不开时，也可以把 .swf 地址直接粘到地址栏，"
-            "程序会用内置播放器打开它。"
+            "它没有广告，也会让网页以为本机装了 Flash。<br>"
+            "遇到 Flash 页面打不开时，也可以把 .swf 地址直接粘到地址栏，"
+            "程序会用内置播放页尝试加载。"
         )
         flash_hint.setWordWrap(True)
         flash_hint.setProperty("role", "hint")
@@ -1126,11 +1129,14 @@ class SettingsDialog(XPDialog):
         elif not self.check_flash.isChecked():
             parts.append(tr("当前为关闭状态：遇到 Flash 网站会提示需要安装 Flash。"))
         else:
-            parts.append(tr("当前为开启状态：网页里的 Flash 会自动用 Ruffle 运行。"))
+            parts.append(
+                tr("当前为开启状态：页面里的 Flash 会交给 Ruffle 尝试运行，"
+                   "实际能否播放取决于该内容与 Ruffle 的兼容程度，不保证可用。")
+            )
         self.lbl_flash.setText("　｜　".join(parts))
 
     def _open_flash_test(self) -> None:
-        """打开一个 4399 Flash 小游戏，方便确认 Flash 兼容是否生效。"""
+        """打开一个 Flash 测试页，用来观察 Ruffle 实际能否渲染（结果不保证）。"""
         parent = self.parent()
         url = "https://www.4399.com/flash/34111.htm"
         if parent is not None and hasattr(parent, "navigate"):
@@ -1200,18 +1206,22 @@ class SettingsDialog(XPDialog):
         )
 
     def _preview_theme(self) -> None:
-        """即时预览主题（不写入配置）。"""
+        """即时预览主题（不写入配置）。
+
+        v1.7.8 起统一走 ThemeManager，因此预览与实际应用走**同一条路径**，
+        不会出现"预览好看、确定后变了样"的偏差。
+        """
         from PySide6.QtWidgets import QApplication
 
-        spec = theme.spec_for(
-            str(self.combo_theme.currentData() or theme.DEFAULT_THEME),
-            str(self.combo_mode.currentData() or "light"),
-            self._accent(),
+        from .theming import ThemeManager
+
+        manager = ThemeManager(self.config)
+        manager.apply(
+            QApplication.instance(),
+            theme_id=str(self.combo_theme.currentData() or theme.DEFAULT_THEME),
+            mode=str(self.combo_mode.currentData() or "light"),
+            accent=self._accent(),
         )
-        theme.set_current(spec)
-        app = QApplication.instance()
-        if app is not None:
-            theme.apply_theme(app, spec)
         parent = self.parent()
         if parent is not None and hasattr(parent, "refresh_theme"):
             try:
@@ -1223,15 +1233,10 @@ class SettingsDialog(XPDialog):
         # 取消时还原保存的主题
         from PySide6.QtWidgets import QApplication
 
-        spec = theme.spec_for(
-            str(self.config.get("ui_theme") or theme.DEFAULT_THEME),
-            str(self.config.get("ui_mode") or "light"),
-            str(self.config.get("ui_accent") or ""),
-        )
-        theme.set_current(spec)
-        app = QApplication.instance()
-        if app is not None:
-            theme.apply_theme(app, spec)
+        from .theming import ThemeManager
+
+        manager = ThemeManager(self.config)
+        manager.apply_from_config(QApplication.instance())
         parent = self.parent()
         if parent is not None and hasattr(parent, "refresh_theme"):
             try:
