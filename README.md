@@ -716,6 +716,50 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
 
+### 1.7.8
+
+**1. 主题系统重构**
+
+* 引入开源 **qt-material**（BSD-2-Clause）建立统一主题管理（新增 `litebrowser/theming/`：
+  `ThemeManager` + 经典/Material 双后端 + 覆盖层），HarmonyOS 与哈基米由它渲染基础控件，
+  再叠加项目自己的覆盖层；
+* 主题从七套精简为**四套**：删除 Windows 7 / 8.1 / 10；原 `win98` 升级为 **Windows 2000**
+  （深蓝横向渐变标题栏、直角、凹陷输入框）；
+* 旧配置自动迁移（`win7/8.1/10 → harmony`、`win98 → win2000`），只改 `ui_theme` 一个键，
+  其余设置原样保留，迁移后写回磁盘；
+* 切换主题只重刷样式表与调色板，**不重建引擎、标签页、下载任务或信号槽**；
+* qt-material 的资源从 `~/.qt_material` 重定向到 `%APPDATA%\LiteBrowser\qt_material`，
+  并在导入失败 / 应用失败时逐级回退到经典自绘。
+
+**2. 新增：内存基准测试**
+
+* `tests/performance/` 提供真实测量脚本（`memory_benchmark.py`）、三类测试页与原始数据；
+* 实测（3 轮中位数，**进程组 RSS 之和**）：1 页 779 MB → 50 页 **4234 MB**（WebView2）；
+  QtWebEngine 为 519 MB → **3865 MB**；每多一页约 **68–70 MB**；
+* 空闲基线 WebView2 625 MB / QtWebEngine 455 MB；关闭全部标签后回落到 798 / 510 MB；
+* 测试环境、方法、统计口径与局限全部写入「十三、内存基准测试」。
+
+**3. 修订：Flash 兼容性说明**
+
+* 统一改为「提供一定程度兼容，**Flash 游戏仅有极小概率能正常运行**，不保证可用，
+  不能视为完整的 Flash 游戏支持方案」；
+* 设置页、帮助页、菜单与 README（中英）四处表述一致；Ruffle 的 MIT / Apache-2.0
+  许可声明完整保留。
+
+**4. 修复**
+
+* WebView2 程序集被 .NET Framework 判定为「来自网络位置」时（`HRESULT 0x80131515`），
+  自动复制到数据目录并用**本地副本**重试，不再导致「渲染引擎启动失败」；
+* `_strip_motw()` 改为原样重写文件，比只删 `:Zone.Identifier` 清除得更彻底。
+
+**5. 截图与文档**
+
+* 四套主题各重截主窗口 / 设置 / 下载管理 / 控件展示，共 **16 张**（`docs/themes/`）；
+* 删除 6 张过时主题截图（win7 / win8.1 / win10 / win98 / harmony / cat）；
+* 新增 `THIRD-PARTY-NOTICES.md`，登记 qt-material、Ruffle、psutil、PySide6 等依赖的
+  版本、许可证与原文出处；
+* 测试累计 **583 个用例 / 420 个子测试**，`ruff` 无告警。
+
 ### 1.7.7
 
 **1. 新增 GitHub Releases 更新检测**
@@ -1249,6 +1293,8 @@ v1.7.2 的哈基米主题观感不及预期：暗棕橙配色偏"土"，猫爪�
 | 项目 | 用途 | 许可证 | 地址 |
 | --- | --- | --- | --- |
 | **Ruffle** | 内置的无广告 Flash 运行时（Rust → WebAssembly），让 Flash 内容在现代内核中运行 | MIT / Apache-2.0 | <https://github.com/ruffle-rs/ruffle> |
+| **qt-material** | HarmonyOS / 哈基米两套现代主题的基础控件样式（按钮、输入框、下拉框、标签页等），BSD-2-Clause 全文见 THIRD-PARTY-NOTICES.md | BSD-2-Clause | <https://github.com/dunderlab/qt-material> |
+| **psutil** | 内存基准测试统计进程组内存（仅测试期使用） | BSD-3-Clause | <https://github.com/giampaolo/psutil> |
 | **Qt for Python (PySide6)** | 全部界面、窗口、控件与主题绘制 | LGPL-3.0 | <https://github.com/qtproject/pyside-pyside-setup> |
 | **Qt WebEngine** | QtWebEngine 渲染内核（回退方案） | LGPL-3.0 | <https://github.com/qt/qtwebengine> |
 | **pythonnet** | Python 与 .NET 互操作，用于驱动 Edge WebView2 | MIT | <https://github.com/pythonnet/pythonnet> |
@@ -2038,6 +2084,55 @@ inline SVG, a 16-item list, a periodic timer). All three page classes ship with 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
 
+### 1.7.8
+
+**1. Theme system rebuilt**
+
+* Integrated the open-source **qt-material** (BSD-2-Clause) behind a unified theme layer
+  (`litebrowser/theming/`: `ThemeManager` + classic/material backends + an overlay), used by
+  HarmonyOS and Hakimi for base widget styling;
+* Themes went from seven down to **four**: Windows 7 / 8.1 / 10 were removed and `win98`
+  became **Windows 2000** (deep-blue horizontal caption gradient, square corners, sunken fields);
+* Old settings migrate automatically (`win7/8.1/10 → harmony`, `win98 → win2000`); only
+  `ui_theme` changes, everything else is preserved and written back;
+* Switching themes only re-applies the stylesheet and palette — **no engine, tab, download
+  or signal/slot is rebuilt**;
+* qt-material's generated assets are redirected from `~/.qt_material` to
+  `%APPDATA%\LiteBrowser\qt_material`, with a fallback chain down to the hand-drawn QSS.
+
+**2. New: memory benchmark**
+
+* `tests/performance/` ships the real measurement script, three test pages and raw data;
+* Measured (median of 3 runs, **sum of process-group RSS**): 779 MB at 1 tab → **4234 MB**
+  at 50 tabs for WebView2; 519 MB → **3865 MB** for QtWebEngine; roughly **68–70 MB per tab**;
+* Idle baselines: 625 MB (WebView2) / 455 MB (QtWebEngine); after closing everything,
+  798 MB / 510 MB;
+* Environment, method, measurement scope and limitations are documented in
+  "13. Memory benchmark".
+
+**3. Flash disclosure corrected**
+
+* Now states uniformly that the feature offers **limited** compatibility, that **Flash games
+  only run in a very small fraction of cases**, and that it is not full Flash game support;
+* Settings, help, menu and both README languages now say the same thing; Ruffle's
+  MIT / Apache-2.0 notices are preserved in full.
+
+**4. Fixes**
+
+* When .NET Framework rejects the WebView2 assembly as "loaded from a network location"
+  (`HRESULT 0x80131515`), the runtime is copied into the data directory and retried from the
+  local copy instead of failing engine startup;
+* `_strip_motw()` now rewrites each file, which clears the mark more thoroughly than
+  deleting `:Zone.Identifier` alone.
+
+**5. Screenshots and docs**
+
+* All four themes re-captured (main window / settings / downloads / controls), **16 images**
+  under `docs/themes/`;
+* Six outdated theme screenshots removed;
+* Added `THIRD-PARTY-NOTICES.md` listing every third-party dependency with its licence;
+* **583 tests / 420 subtests** now pass and `ruff` is clean.
+
 ### 1.7.7
 
 **1. GitHub Releases update checks**
@@ -2388,6 +2483,8 @@ for their generosity:
 | Project | Purpose | Licence | URL |
 | --- | --- | --- | --- |
 | **Ruffle** | The built-in ad-free Flash runtime (Rust → WebAssembly) that runs Flash content in a modern engine | MIT / Apache-2.0 | <https://github.com/ruffle-rs/ruffle> |
+| **qt-material** | Base widget styling for the HarmonyOS and Hakimi themes (buttons, inputs, combos, tabs); the full BSD-2-Clause text is in THIRD-PARTY-NOTICES.md | BSD-2-Clause | <https://github.com/dunderlab/qt-material> |
+| **psutil** | Process-group memory sampling in the benchmark (tests only) | BSD-3-Clause | <https://github.com/giampaolo/psutil> |
 | **Qt for Python (PySide6)** | All interface, window, widget and theme drawing | LGPL-3.0 | <https://github.com/qtproject/pyside-pyside-setup> |
 | **Qt WebEngine** | The QtWebEngine rendering engine (the fallback) | LGPL-3.0 | <https://github.com/qt/qtwebengine> |
 | **pythonnet** | Python / .NET interop, used to drive Edge WebView2 | MIT | <https://github.com/pythonnet/pythonnet> |

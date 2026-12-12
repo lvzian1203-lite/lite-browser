@@ -37,3 +37,6 @@ tests/performance/_bench_data*/
 
 # WebView2 程序集加载测试的临时目录
 tools/wv2test*/
+# 截图/测试运行时的临时数据目录（含随机生成的测试密钥，绝不能入库）
+.testdata/
+tools/_shot_data/

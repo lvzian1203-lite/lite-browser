@@ -44,6 +44,26 @@ def _pump(app, seconds: float) -> None:
         time.sleep(0.02)
 
 
+def _fit_on_screen(widget) -> None:
+    """把窗口挪到屏幕可用区里并限制尺寸，避免截到任务栏或屏幕外。
+
+    ``frameGeometry()`` 用的是**包含边框**的矩形；如果窗口贴着屏幕边缘，
+    它可能压到 Windows 任务栏上，全屏截图再裁剪就会把任务栏一起拍进去。
+    这里统一：先按 ``availableGeometry()``（已排除任务栏）收缩尺寸，
+    再移到可用区左上角偏移一点的位置。
+    """
+    screen = widget.screen() or widget.window().screen()
+    if screen is None:
+        return
+    avail = screen.availableGeometry()
+    margin = 8
+    max_w = max(640, avail.width() - margin * 2)
+    max_h = max(400, avail.height() - margin * 2)
+    current = widget.size()
+    widget.resize(min(current.width(), max_w), min(current.height(), max_h))
+    widget.move(avail.x() + margin, avail.y() + margin)
+
+
 def _save(widget, path: Path, *, native: bool = False) -> None:
     """保存控件截图。
 
@@ -52,7 +72,8 @@ def _save(widget, path: Path, *, native: bool = False) -> None:
     又经常返回全黑。稳妥做法是**抓整个屏幕再按窗口几何裁剪**——
     屏幕截图走的是合成结果，网页内容一定在里面。
 
-    代价：窗口必须真的在屏幕最前面，不能被别的窗口挡住。
+    代价：窗口必须真的在屏幕最前面，不能被别的窗口挡住，也不能压在任务栏上
+    （后者由 :func:`_fit_on_screen` 保证）。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     if native:
@@ -63,14 +84,21 @@ def _save(widget, path: Path, *, native: bool = False) -> None:
         for _ in range(12):
             _App.processEvents()
             time.sleep(0.03)
+
         screen = widget.screen() or widget.window().screen()
-        frame = widget.window().frameGeometry()
+        avail = screen.availableGeometry()
         full = screen.grabWindow(0)
-        ratio = full.width() / max(1, screen.geometry().width())
-        x = max(0, int(frame.x() * ratio))
-        y = max(0, int(frame.y() * ratio))
-        w = min(full.width() - x, int(frame.width() * ratio))
-        h = min(full.height() - y, int(frame.height() * ratio))
+
+        # 物理像素 / 逻辑像素 的比例（高 DPI 时 ≠ 1）
+        ratio_x = full.width() / max(1, screen.geometry().width())
+        ratio_y = full.height() / max(1, screen.geometry().height())
+
+        # 关键：与**可用区**取交集，任务栏区域直接被排除
+        frame = widget.window().frameGeometry().intersected(avail)
+        x = max(0, int((frame.x() - screen.geometry().x()) * ratio_x))
+        y = max(0, int((frame.y() - screen.geometry().y()) * ratio_y))
+        w = min(full.width() - x, int(frame.width() * ratio_x))
+        h = min(full.height() - y, int(frame.height() * ratio_y))
         pix = full.copy(x, y, w, h)
     else:
         pix = widget.grab()
@@ -179,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         if engine is not None:
             engine.load(page_url)
         window.resize(*WINDOW_SIZE)
+        _fit_on_screen(window)
         window.show()
         window.raise_()
         window.activateWindow()
@@ -198,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
             downloads=window.downloads,
         )
         dialog.resize(*DIALOG_SIZE)
+        _fit_on_screen(dialog)
         dialog.show()
         _pump(app, 1.2)
         _save(dialog, target / "settings.png")
@@ -210,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         dm = DownloadManagerDialog(window.downloads, window,
                                    folder_asker=window._ask_folder)
         dm.resize(760, 520)
+        _fit_on_screen(dm)
         dm.show()
         _pump(app, 1.0)
         _save(dm, target / "downloads.png")
@@ -219,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         # 控件展示
         panel = build_control_panel()
         panel.resize(*PANEL_SIZE)
+        _fit_on_screen(panel)
         panel.show()
         _pump(app, 0.8)
         _save(panel, target / "controls.png")
