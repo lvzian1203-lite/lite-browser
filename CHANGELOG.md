@@ -81,7 +81,7 @@ lite browser 从 **v1.1.0086** 到 **v1.7.9** 的完整更新记录（按版本�
 
 新增 `tests/test_security_179.py`（29 个用例）；`tests/test_updater.py` 增加 Ed25519
 签名与"未签名拒绝下载"用例；更新 `test_origin.py` / `test_engine_integration.py` 等。
-本地 **623 个用例 / 420 个子测试**全部通过，`ruff` 无告警。
+本地 **624 个用例 / 420 个子测试**全部通过，`ruff` 无告警。
 
 ## 1.7.8
 

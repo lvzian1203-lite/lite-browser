@@ -430,30 +430,40 @@ class UpdateSignatureWiringTests(unittest.TestCase):
 # --------------------------------------------------------------------------- #
 @unittest.skipUnless(sys.platform == "win32", "仅 Windows")
 class WinVerifyTests(unittest.TestCase):
+    """v1.7.9：改用 WinVerifyTrust + CryptQueryObject（纯 ctypes，无 PowerShell）。
+
+    用系统自带的 explorer.exe 作为"有嵌入签名且签发者含 Microsoft"的样本；
+    它不存在时退回当前 Python 解释器（python.org 的签名同样有效）。
+    """
+
     @classmethod
     def setUpClass(cls) -> None:
         from litebrowser import winverify
 
         cls.mod = winverify
-        cls.notepad = Path(os.environ.get("SystemRoot", r"C:\\Windows")) / "System32" / "notepad.exe"
+        win = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        cls.sample = win / "explorer.exe"
+        if not cls.sample.is_file():
+            cls.sample = Path(sys.executable)
+        cls.publisher = "Microsoft" if cls.sample.name.lower() == "explorer.exe" else "Python"
+        cls.sample_ok, cls.sample_detail = cls.mod.verify_authenticode(cls.sample)
 
-    def test_microsoft_signed_binary_is_valid(self) -> None:
-        if not self.notepad.is_file():
-            self.skipTest("系统没有 notepad.exe")
-        ok, detail = self.mod.verify_authenticode(self.notepad, publisher_contains="Microsoft")
+    def test_signed_binary_is_valid(self) -> None:
+        self.assertTrue(self.sample_ok, self.sample_detail)
+        self.assertTrue(self.sample_detail, "应能读出发行者名称")
+
+    def test_matching_publisher_is_accepted(self) -> None:
+        ok, detail = self.mod.verify_authenticode(self.sample, publisher_contains=self.publisher)
         self.assertTrue(ok, detail)
-        self.assertIn("microsoft", detail.lower())
 
     def test_wrong_publisher_is_rejected(self) -> None:
-        if not self.notepad.is_file():
-            self.skipTest("系统没有 notepad.exe")
-        ok, _detail = self.mod.verify_authenticode(self.notepad, publisher_contains="TotallyWrong")
+        ok, _detail = self.mod.verify_authenticode(self.sample, publisher_contains="TotallyWrong")
         self.assertFalse(ok)
 
     def test_unsigned_file_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "fake.exe"
-            fake.write_bytes(b"MZ" + b"\\0" * 1024)
+            fake.write_bytes(b"MZ" + b"\0" * 1024)
             ok, detail = self.mod.verify_authenticode(fake)
         self.assertFalse(ok)
         self.assertTrue(detail)

@@ -193,6 +193,8 @@ EXTRA: dict[str, str] = {
     '签名验证超时':
         'Signature verification timed out',
 
+    '无法读取签名者':
+        'cannot read signer',
     # ---- 其它固定文案 ----
     "中文（简体）": "Chinese (Simplified)",
     "界面语言已切换为 {0}。\n菜单与对话框将在重新启动程序后全部生效。":

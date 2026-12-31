@@ -294,7 +294,7 @@ liulanqi/
 │  ├─ theme_preview.py      qt-material 独立测试窗口
 │  └─ version_info.txt      exe 版本信息（公司名 lvzian）
 ├─ assets/  docs/           图标资源 / 截图与解码自检页
-├─ tests/                   单元测试（623 个用例 / 420 个子测试）
+├─ tests/                   单元测试（624 个用例 / 420 个子测试）
 │  └─ performance/          内存基准测试（脚本 / 测试页 / 原始数据）
 ├─ .github/workflows/       GitHub Actions：windows 上跑 pytest + ruff
 ├─ dist/lite browser/       【已打包好的 exe】双击 lite browser.exe 即可运行
@@ -372,7 +372,7 @@ python -m unittest discover -s tests -t .      rem 运行全部单元测试
 python -m unittest tests.test_safefetch -v     rem 只跑某一个模块
 ```
 
-共 **623 个用例 / 420 个子测试**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、
+共 **624 个用例 / 420 个子测试**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、
 体积与类型限制）、Ruffle 会话 token、可疑网址判定的误报/漏报统计、广告屏蔽规则与注入脚本、
 AES-256-GCM 加解密与失败路径、历史记录 / 下载管理 / 配置 / 地址栏输入归一化、
 **origin 规范化、用户脚本 @grant / @connect 权限、DataVault 降级、
@@ -775,7 +775,7 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 * `tools/decrypt_data.py` 省略 `--password` 时交互式（不回显）输入口令。
 
 **测试**：新增 `tests/test_security_179.py`（29 个用例）与 updater 签名测试；
-本地 **623 个用例 / 420 个子测试**全部通过，`ruff` 无告警。
+本地 **624 个用例 / 420 个子测试**全部通过，`ruff` 无告警。
 
 ### 1.7.8
 
@@ -2206,7 +2206,7 @@ PySide6 from 6.8.3 to 6.12.1 (QtWebEngine Chromium 122 → 140).
   `--password` is omitted.
 
 **Tests**: new `tests/test_security_179.py` (29 cases) plus updater signature tests;
-**623 tests / 420 subtests** pass locally, `ruff` is clean.
+**624 tests / 420 subtests** pass locally, `ruff` is clean.
 
 ### 1.7.8
 
