@@ -348,8 +348,9 @@ class MessageSourceTests(unittest.TestCase):
         # 文档 origin 未知（导航中 / 未初始化）→ fail-closed
         self.assertFalse(self._ok("", "https://example.com/"))
 
-    def test_local_page_allowed(self):
-        self.assertTrue(self._ok("file:///C:/tmp/page.html", "file:///C:/tmp/page.html"))
+    def test_local_page_blocked(self):
+        # v1.7.9：file: 是 opaque origin，不再参与同源比较
+        self.assertFalse(self._ok("file:///C:/tmp/page.html", "file:///C:/tmp/page.html"))
 
     # -- v1.7.7 新增：端口与协议维度 ------------------------------------- #
     def test_default_port_equivalents_allowed(self):

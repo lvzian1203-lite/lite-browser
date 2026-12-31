@@ -80,6 +80,15 @@ def _escape(text: str) -> str:
     return _html.escape(text or "", quote=True)
 
 
+def _js_json(value: str) -> str:
+    """把字符串安全地嵌进 ``<script>``。
+
+    ``json.dumps`` 不转义 ``</``：URL 里一旦出现 ``</script>``，HTML 解析器
+    会提前结束脚本块。把 ``</`` 写成 ``<\\/``（JSON 同样合法）即可堵住。
+    """
+    return json.dumps(value or "", ensure_ascii=False).replace("</", "<\\/")
+
+
 def error_page(
     url: str,
     code: int = 0,
@@ -110,7 +119,7 @@ def error_page(
     cat_dark = "#6E6E6E" if dark else "#333333"
     cat_light = "#B0B0B0" if dark else "#5E5E5E"
 
-    url_js = json.dumps(url or "", ensure_ascii=False)
+    url_js = _js_json(url)
 
     return tr_html(f"""<!doctype html>
 <html lang="zh-CN">
@@ -348,7 +357,7 @@ def warning_page(
     items = "".join(
         f"<li>{_escape(str(item))}</li>" for item in (reasons or [tr("该网址命中了本地可疑规则")])
     )
-    url_js = json.dumps(url or "", ensure_ascii=False)
+    url_js = _js_json(url)
 
     return tr_html(f"""<!doctype html>
 <html lang="zh-CN">

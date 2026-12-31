@@ -80,6 +80,28 @@ _SETUP_PATTERN = re.compile(r"setup.*\.exe$", re.I)
 _PORTABLE_PATTERN = re.compile(r"portable.*\.zip$", re.I)
 _SHA_LINE = re.compile(r"([A-Za-z0-9._-]+\.(?:exe|zip))\D{0,4}([0-9a-fA-F]{64})")
 
+# --------------------------------------------------------------------------- #
+# 校验清单签名（v1.7.9）
+#
+# v1.7.7 起更新包用 Release 正文里的 SHA-256 校验，但那份清单本身没有签名：
+# GitHub 账号 / Release 被篡改时，替换的安装包一样能通过校验。这里再加一层：
+# 发布者用**离线 Ed25519 私钥**对规范化后的校验清单签名，客户端用下面硬编码
+# 的公钥验证。验签不通过或没有签名块，一律视为"未验证"并拒绝下载。
+#
+# 规范化文本：把 parse_checksums() 解析出的 (文件名, sha256) 按文件名排序，
+# 每行 ``文件名=sha256``，用 \n 连接（无结尾换行），UTF-8 编码。
+# 签名工具见 tools/sign_release.py。
+# --------------------------------------------------------------------------- #
+#: Ed25519 公钥（raw 32 字节 base64）；对应私钥离线保存，不在仓库里
+UPDATE_SIGNING_PUBLIC_KEY = "buNv8JrPL/vQLSKh4C2vzx9MxwbnHpVo3q9plmmmNLA="
+
+SIGNATURE_BEGIN = "-----BEGIN LITE BROWSER SIGNATURE-----"
+SIGNATURE_END = "-----END LITE BROWSER SIGNATURE-----"
+
+_SIGNATURE_BLOCK = re.compile(
+    re.escape(SIGNATURE_BEGIN) + r"\s*([A-Za-z0-9+/=\s]+?)\s*" + re.escape(SIGNATURE_END)
+)
+
 
 class UpdateError(Exception):
     """更新检测/下载失败。"""
@@ -233,6 +255,46 @@ def parse_checksums(body: str) -> dict[str, str]:
     return table
 
 
+def canonical_checksum_text(checksums: dict[str, str]) -> str:
+    """把校验清单规范化成待签名文本（按文件名排序，每行 ``name=digest``）。"""
+    return "\n".join(
+        f"{name}={digest.strip().lower()}"
+        for name, digest in sorted((checksums or {}).items())
+    )
+
+
+def parse_signature(body: str) -> str:
+    """从 Release 正文里取出签名块（base64，去掉空白）；没有则返回空串。"""
+    match = _SIGNATURE_BLOCK.search(body or "")
+    if not match:
+        return ""
+    return re.sub(r"\s+", "", match.group(1))
+
+
+def verify_checksums_signature(
+    checksums: dict[str, str],
+    signature_b64: str,
+    public_key_b64: str = UPDATE_SIGNING_PUBLIC_KEY,
+) -> bool:
+    """验证校验清单的 Ed25519 签名。任何一步缺失/失败都返回 ``False``。"""
+    if not checksums or not signature_b64 or not public_key_b64:
+        return False
+    try:
+        import base64
+
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64))
+        key.verify(
+            base64.b64decode(signature_b64),
+            canonical_checksum_text(checksums).encode("utf-8"),
+        )
+        return True
+    except Exception:  # noqa: BLE001 - 验签失败一律当作"未验证"
+        log.warning("更新校验清单签名验证失败")
+        return False
+
+
 # --------------------------------------------------------------------------- #
 # API 查询
 # --------------------------------------------------------------------------- #
@@ -250,6 +312,16 @@ class UpdateInfo:
     @property
     def checksums(self) -> dict[str, str]:
         return parse_checksums(self.body)
+
+    @property
+    def checksum_signature(self) -> str:
+        """Release 正文里的校验清单签名（base64）；没有则为空串。"""
+        return parse_signature(self.body)
+
+    @property
+    def signature_valid(self) -> bool:
+        """校验清单是否带有有效的发布者签名。"""
+        return verify_checksums_signature(self.checksums, self.checksum_signature)
 
 
 def _github_headers() -> dict[str, str]:
@@ -409,18 +481,24 @@ def download_asset(
     dest: Path,
     expected_sha256: str = "",
     *,
+    signature_valid: bool = False,
     timeout: float = DOWNLOAD_TIMEOUT,
     max_bytes: int = DOWNLOAD_MAX_BYTES,
     progress: ProgressCallback | None = None,
 ) -> Path:
     """把资产下载到 ``dest``，边写边算 SHA-256。
 
-    :param expected_sha256: 可信清单里的哈希。为空视为"无法验证"，
-        **仍然下载但返回后由调用方决定是否使用**——调用方（UI）会把
-        没有校验值的情形标记为"未验证"。
+    :param expected_sha256: 可信清单里的哈希。
+    :param signature_valid: 该清单是否已通过发布者 Ed25519 签名验证。
+        v1.7.9 起，没有哈希**或**签名无效时直接拒绝下载（``UpdateError``），
+        不再"仍然下载、标为未验证"——未签名的清单可能来自被篡改的 Release。
     :return: 写入完成的文件路径
-    :raises UpdateError: 下载失败、超限、或哈希不匹配（不匹配时会删除文件）
+    :raises UpdateError: 未通过签名验证、下载失败、超限、或哈希不匹配
+        （不匹配时会删除文件）
     """
+    if not expected_sha256 or not signature_valid:
+        log.warning("拒绝下载：校验清单未通过签名验证（%s）", url)
+        raise UpdateError("更新清单未通过发布者签名验证，已拒绝下载")
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     hasher = hashlib.sha256()
@@ -463,14 +541,11 @@ def download_asset(
             pass
 
     actual = hasher.hexdigest()
-    if expected_sha256:
-        if actual != expected_sha256.strip().lower():
-            _silent_unlink(tmp)
-            raise UpdateError(
-                f"SHA-256 校验失败（期望 {expected_sha256[:12]}…，实际 {actual[:12]}…），已删除文件"
-            )
-    else:
-        log.warning("更新包没有可信校验值，仍下载但标记为未验证：%s", dest.name)
+    if actual != expected_sha256.strip().lower():
+        _silent_unlink(tmp)
+        raise UpdateError(
+            f"SHA-256 校验失败（期望 {expected_sha256[:12]}…，实际 {actual[:12]}…），已删除文件"
+        )
 
     try:
         tmp.replace(dest)
@@ -499,11 +574,13 @@ class CheckResult:
     update_available: bool
     asset: Optional[AssetInfo]
     expected_sha256: str
+    #: v1.7.9：清单是否通过发布者 Ed25519 签名验证（False 时禁止下载）
+    signature_valid: bool = False
 
     @property
     def verified_manifest(self) -> bool:
-        """是否有可信校验值（没有就不能算"已验证"）。"""
-        return bool(self.expected_sha256)
+        """校验值存在**且**发布者签名有效，才算"已验证"。"""
+        return bool(self.expected_sha256) and bool(self.signature_valid)
 
 
 def check(current: str = APP_VERSION, include_prerelease: bool = False,
@@ -517,12 +594,16 @@ def check(current: str = APP_VERSION, include_prerelease: bool = False,
     expected = checksums.get(asset.name, "") if asset is not None else ""
     if asset is not None and not expected:
         log.warning("Release 正文里没有 %s 的 SHA-256，无法验证", asset.name)
+    signature_ok = verify_checksums_signature(checksums, latest.checksum_signature)
+    if not signature_ok:
+        log.warning("Release 校验清单缺少有效签名，更新下载将被禁止")
     return CheckResult(
         current=parse_version(current),
         latest=latest,
         update_available=parse_version(current) < latest.version,
         asset=asset,
         expected_sha256=expected,
+        signature_valid=signature_ok,
     )
 
 
@@ -625,6 +706,12 @@ def should_check_now(interval: str, last_check_ts: float, now: Optional[float] =
 
 __all__ = [
     "ALLOWED_DOWNLOAD_HOSTS",
+    "SIGNATURE_BEGIN",
+    "SIGNATURE_END",
+    "UPDATE_SIGNING_PUBLIC_KEY",
+    "canonical_checksum_text",
+    "parse_signature",
+    "verify_checksums_signature",
     "API_LATEST",
     "API_LIST",
     "ASSET_OTHER",

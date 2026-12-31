@@ -216,6 +216,10 @@ class _LitePage(QWebEnginePage):
         self._engine = engine
         self.fullScreenRequested.connect(self._on_fullscreen)
         self.certificateError.connect(self._on_certificate_error)
+        try:
+            self.featurePermissionRequested.connect(self._on_feature_permission)
+        except Exception as lite_exc:  # noqa: BLE001 - 老版本 Qt 没有该信号
+            log.debug("连接 featurePermissionRequested 失败：%s", lite_exc)
 
     def createWindow(self, _type):  # noqa: N802
         # 非用户点击触发的弹窗（广告）直接丢弃
@@ -245,6 +249,27 @@ class _LitePage(QWebEnginePage):
     def _on_fullscreen(self, request) -> None:
         request.accept()
         self._engine.fullscreen_requested.emit(bool(request.toggleOn()))
+
+    def _on_feature_permission(self, origin, feature) -> None:
+        """v1.7.9：默认拒绝网页权限请求（摄像头/麦克风/地理位置/通知/剪贴板等）。"""
+        try:
+            from PySide6.QtWebEngineCore import QWebEnginePage
+
+            policy = getattr(QWebEnginePage, "PermissionPolicy", None)
+            denied = (
+                policy.PermissionDeniedByUser
+                if policy is not None
+                else QWebEnginePage.PermissionDeniedByUser
+            )
+            self.setFeaturePermission(origin, feature, denied)
+        except Exception as lite_exc:  # noqa: BLE001
+            log.debug("拒绝权限请求失败：%s", lite_exc)
+        try:
+            self._engine.status_message.emit(
+                f"已拒绝网页权限请求：{feature}（{origin}）"
+            )
+        except Exception:  # noqa: BLE001
+            pass
 
     def _on_certificate_error(self, error) -> bool:
         """证书校验失败：交给主窗口询问用户（期间挂起决策）。"""
@@ -743,6 +768,8 @@ class QtWebEngine(BrowserEngine):
         if url.lower().startswith(("about:", "data:", "file:", "lite:", "view-source:", "blob:")):
             return False
         if url in self._allow_once:
+            # v1.7.9：一次性放行，命中即消费
+            self._allow_once.discard(url)
             return False
         checker = self.security_manager
         if checker is None:

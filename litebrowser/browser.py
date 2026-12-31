@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -636,11 +637,15 @@ class MainWindow(XPWindow):
         # 油猴脚本：注入引导脚本 + 接收页面发来的 GM 请求
         if self.userscripts is not None:
             store = self.userscripts
+            # v1.7.9：每个引擎随机签发一个令牌，GM 消息必须携带它。
+            # 令牌只存在于注入脚本的闭包里，网页拿不到。
+            token = secrets.token_hex(16)
+            engine.userscript_token = token
 
             def bootstrap() -> str:
                 if not bool(self.config.get("userscripts_enabled", True)):
                     return ""
-                return store.build_bootstrap() if store.count() else ""
+                return store.build_bootstrap(token=token) if store.count() else ""
 
             engine.userscript_bootstrap = bootstrap
             engine.userscript_message_handler = lambda payload, e=engine: handle_gm_message(

@@ -105,12 +105,15 @@ class UpdateDialog(XPDialog):
         notes.setOpenExternalLinks(False)
         layout.addWidget(notes, 1)
 
-        # 校验状态
+        # 校验状态（v1.7.9：清单必须通过发布者 Ed25519 签名验证才允许下载）
         if result.verified_manifest:
-            sha_text = trf("校验值：已从发布说明读取（{0}…）", result.expected_sha256[:16])
+            sha_text = trf("校验值：已通过发布者签名验证（{0}…）", result.expected_sha256[:16])
             sha_role = "info"
+        elif result.expected_sha256:
+            sha_text = tr("校验值：清单未通过发布者签名验证（可能被篡改），已禁止下载")
+            sha_role = "error"
         else:
-            sha_text = tr("校验值：发布说明里没有提供，下载后无法验证完整性")
+            sha_text = tr("校验值：发布说明里没有提供，已禁止下载")
             sha_role = "hint"
         self.lbl_sha = QLabel(sha_text)
         self.lbl_sha.setProperty("role", sha_role)
@@ -143,6 +146,12 @@ class UpdateDialog(XPDialog):
             self.lbl_status.setText(tr("该版本没有可用的安装包，请到发布页手动下载。"))
         if not result.update_available:
             self.btn_download.setEnabled(False)
+        if not result.verified_manifest:
+            self.btn_download.setEnabled(False)
+            if result.asset is not None:
+                self.lbl_status.setText(
+                    tr("更新清单未通过发布者签名验证，已禁止下载；可打开发布页手动核对。")
+                )
         self.btn_folder.setEnabled(False)
         layout.addWidget(buttons)
 
@@ -167,6 +176,7 @@ class UpdateDialog(XPDialog):
                     asset.url,
                     dest,
                     expected,
+                    signature_valid=bool(self.result.signature_valid),
                     progress=lambda done, total: bridge.progress.emit(done, total),
                 )
             except UpdateError as exc:
@@ -216,7 +226,11 @@ class UpdateDialog(XPDialog):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def open_release_page(self) -> None:
-        QDesktopServices.openUrl(QUrl(self.result.latest.html_url))
+        # 只打开本仓库的 https 页面：API 返回值不再原样交给系统壳
+        url = str(self.result.latest.html_url or "")
+        if not url.lower().startswith("https://github.com/lvzian1203-lite/lite-browser/"):
+            url = "https://github.com/lvzian1203-lite/lite-browser/releases"
+        QDesktopServices.openUrl(QUrl(url))
 
 
 class UpdateAvailableDialog:

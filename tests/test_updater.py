@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 import sys
@@ -287,12 +288,22 @@ class CheckResultTests(unittest.TestCase):
     def test_update_available_and_sha(self):
         digest = "a" * 64
         body = f"SHA256(lite-browser-1.7.7-setup.exe) = {digest}"
-        with mock.patch.object(updater, "_fetch_json", return_value=_release_payload(body=body)):
+        with mock.patch.object(updater, "_fetch_json", return_value=_release_payload(body=body)), \
+                mock.patch.object(updater, "verify_checksums_signature", return_value=True):
             result = updater.check(current="1.7.6")
         self.assertTrue(result.update_available)
         self.assertEqual(result.asset.kind, ASSET_SETUP)
         self.assertEqual(result.expected_sha256, digest)
+        self.assertTrue(result.signature_valid)
         self.assertTrue(result.verified_manifest)
+
+    def test_unsigned_checksum_is_not_verified(self):
+        # 有哈希、但没有签名块 → 不算已验证，且禁止下载
+        body = f"SHA256(lite-browser-1.7.7-setup.exe) = {'b' * 64}"
+        with mock.patch.object(updater, "_fetch_json", return_value=_release_payload(body=body)):
+            result = updater.check(current="1.7.6")
+        self.assertFalse(result.signature_valid)
+        self.assertFalse(result.verified_manifest)
 
     def test_no_update(self):
         with mock.patch.object(updater, "_fetch_json", return_value=_release_payload()):
@@ -350,7 +361,7 @@ class DownloadTests(unittest.TestCase):
         data = b"hello update" * 100
         digest = hashlib.sha256(data).hexdigest()
         with mock.patch.object(updater, "_open_stream", return_value=_FakeResponse(data)):
-            dest = updater.download_asset(self.URL, self.root / "x.exe", digest)
+            dest = updater.download_asset(self.URL, self.root / "x.exe", digest, signature_valid=True)
         self.assertTrue(dest.exists())
         self.assertEqual(dest.read_bytes(), data)
 
@@ -358,35 +369,46 @@ class DownloadTests(unittest.TestCase):
         data = b"tampered"
         with mock.patch.object(updater, "_open_stream", return_value=_FakeResponse(data)):
             with self.assertRaises(UpdateError):
-                updater.download_asset(self.URL, self.root / "x.exe", "0" * 64)
+                updater.download_asset(self.URL, self.root / "x.exe", "0" * 64, signature_valid=True)
         self.assertFalse((self.root / "x.exe").exists())
         self.assertFalse((self.root / "x.exe.part").exists())
 
-    def test_no_hash_still_downloads(self):
+    def test_no_hash_rejected(self):
         data = b"no manifest"
         with mock.patch.object(updater, "_open_stream", return_value=_FakeResponse(data)):
-            dest = updater.download_asset(self.URL, self.root / "x.exe", "")
-        self.assertEqual(dest.read_bytes(), data)
+            with self.assertRaises(UpdateError):
+                updater.download_asset(self.URL, self.root / "x.exe", "", signature_valid=True)
+        self.assertFalse((self.root / "x.exe").exists())
+
+    def test_unsigned_rejected(self):
+        data = b"unsigned"
+        digest = hashlib.sha256(data).hexdigest()
+        with mock.patch.object(updater, "_open_stream", return_value=_FakeResponse(data)):
+            with self.assertRaises(UpdateError):
+                updater.download_asset(self.URL, self.root / "x.exe", digest, signature_valid=False)
+        self.assertFalse((self.root / "x.exe").exists())
 
     def test_size_limit_from_content_length(self):
         with mock.patch.object(updater, "_open_stream", return_value=_FakeResponse(b"x", declared=10 ** 9)):
             with self.assertRaises(UpdateError):
-                updater.download_asset(self.URL, self.root / "x.exe")
+                updater.download_asset(self.URL, self.root / "x.exe", "0" * 64, signature_valid=True)
         self.assertFalse((self.root / "x.exe").exists())
 
     def test_size_limit_during_stream(self):
         data = b"y" * 4096
         with mock.patch.object(updater, "_open_stream", return_value=_FakeResponse(data)):
             with self.assertRaises(UpdateError):
-                updater.download_asset(self.URL, self.root / "x.exe", max_bytes=1000)
+                updater.download_asset(self.URL, self.root / "x.exe", "0" * 64,
+                                       signature_valid=True, max_bytes=1000)
         self.assertFalse((self.root / "x.exe").exists())
 
     def test_progress_callback(self):
         data = b"z" * 1000
         seen: list[tuple[int, int]] = []
+        digest = hashlib.sha256(data).hexdigest()
         with mock.patch.object(updater, "_open_stream", return_value=_FakeResponse(data)):
             updater.download_asset(
-                self.URL, self.root / "x.exe",
+                self.URL, self.root / "x.exe", digest, signature_valid=True,
                 progress=lambda done, total: seen.append((done, total)),
             )
         self.assertTrue(seen)
@@ -396,6 +418,74 @@ class DownloadTests(unittest.TestCase):
         guard = updater._HttpsRedirectGuard()
         with self.assertRaises(UpdateError):
             guard.redirect_request(None, None, 302, "Found", {}, "https://evil.example/x")
+
+
+# --------------------------------------------------------------------------- #
+# 校验清单签名（v1.7.9，Ed25519）
+# --------------------------------------------------------------------------- #
+class SignatureTests(unittest.TestCase):
+    @staticmethod
+    def _keypair():
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        key = Ed25519PrivateKey.generate()
+        pub = base64.b64encode(
+            key.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            )
+        ).decode()
+        return key, pub
+
+    def _sign(self, key, text):
+        return base64.b64encode(key.sign(text.encode("utf-8"))).decode()
+
+    def test_valid_signature(self):
+        key, pub = self._keypair()
+        checks = {"b.zip": "b" * 64, "a.exe": "a" * 64}
+        sig = self._sign(key, updater.canonical_checksum_text(checks))
+        self.assertTrue(updater.verify_checksums_signature(checks, sig, pub))
+
+    def test_canonical_order_is_stable(self):
+        self.assertEqual(
+            updater.canonical_checksum_text({"b.zip": "B" * 64, "a.exe": "A" * 64}),
+            "a.exe=" + "a" * 64 + "\nb.zip=" + "b" * 64,
+        )
+
+    def test_tampered_manifest_rejected(self):
+        key, pub = self._keypair()
+        checks = {"a.exe": "a" * 64}
+        sig = self._sign(key, updater.canonical_checksum_text(checks))
+        tampered = {"a.exe": "c" * 64}
+        self.assertFalse(updater.verify_checksums_signature(tampered, sig, pub))
+
+    def test_signature_from_other_key_rejected(self):
+        key, _pub = self._keypair()
+        _other, pub2 = self._keypair()
+        checks = {"a.exe": "a" * 64}
+        sig = self._sign(key, updater.canonical_checksum_text(checks))
+        self.assertFalse(updater.verify_checksums_signature(checks, sig, pub2))
+
+    def test_missing_parts_rejected(self):
+        key, pub = self._keypair()
+        checks = {"a.exe": "a" * 64}
+        sig = self._sign(key, updater.canonical_checksum_text(checks))
+        self.assertFalse(updater.verify_checksums_signature(checks, "", pub))
+        self.assertFalse(updater.verify_checksums_signature({}, sig, pub))
+        self.assertFalse(updater.verify_checksums_signature(checks, sig, ""))
+        self.assertFalse(updater.verify_checksums_signature(checks, "not-base64!", pub))
+
+    def test_parse_signature_from_body(self):
+        key, pub = self._keypair()
+        checks = {"a.exe": "a" * 64}
+        sig = self._sign(key, updater.canonical_checksum_text(checks))
+        body = (
+            "SHA256(a.exe) = " + "a" * 64 + "\n\n"
+            + "-----BEGIN LITE BROWSER SIGNATURE-----\n" + sig
+            + "\n-----END LITE BROWSER SIGNATURE-----\n"
+        )
+        self.assertEqual(updater.parse_signature(body), sig)
+        self.assertTrue(updater.verify_checksums_signature(parse_checksums(body), sig, pub))
 
 
 # --------------------------------------------------------------------------- #

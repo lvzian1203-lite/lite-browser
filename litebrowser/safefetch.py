@@ -128,6 +128,18 @@ def address_is_public(address: ipaddress.IPv4Address | ipaddress.IPv6Address) ->
     return bool(address.is_global)
 
 
+def host_header_value(scheme: str, hostname: str, port: int) -> str:
+    """构造 Host 头：hostname（IPv6 加方括号）+ 非默认端口。
+
+    v1.7.9 起不再取 ``urlsplit(url).netloc``——那可能带 ``user:pass@``。
+    """
+    host = f"[{hostname}]" if ":" in hostname else hostname
+    default_port = 443 if scheme == "https" else 80
+    if port != default_port:
+        host = f"{host}:{port}"
+    return host
+
+
 def resolve_public(host: str, port: int | None = None) -> list[str]:
     """解析主机名并校验**全部**地址，返回可用的公网地址列表。
 
@@ -170,6 +182,10 @@ def validate_url(url: str) -> tuple[str, str, int]:
     hostname = parts.hostname or ""
     if not hostname:
         raise FetchError("URL 缺少主机名")
+    if parts.username is not None or parts.password is not None:
+        # v1.7.9：拒绝带 userinfo 的 URL。握手与校验用 hostname，但旧版
+        # Host 头直接取 netloc，会把 "user:pass@host" 原样发出去。
+        raise FetchError("URL 不允许携带用户信息（user:pass@host）")
     try:
         port = parts.port or (443 if scheme == "https" else 80)
     except ValueError as exc:
@@ -233,8 +249,12 @@ def _single_request(url: str, timeout: float, max_bytes: int,
     if parts.query:
         path = f"{path}?{parts.query}"
 
+    # v1.7.9：Host 头只由 hostname（IPv6 加方括号）+ 非默认端口组成，
+    # 不再取 netloc（netloc 可能带 userinfo）。
+    host_header = host_header_value(scheme, hostname, port)
+
     headers = {
-        "Host": parts.netloc,
+        "Host": host_header,
         "User-Agent": _USER_AGENT,
         "Accept": "*/*",
         "Accept-Language": "zh-CN,zh;q=0.9",
@@ -248,7 +268,7 @@ def _single_request(url: str, timeout: float, max_bytes: int,
         # 本地内置页面发起的请求：不带 Referer，避免把本地路径发出去
         pass
     else:
-        headers["Referer"] = f"{scheme}://{parts.netloc}/"
+        headers["Referer"] = f"{scheme}://{host_header}/"
     # 调用方自定义头放在最后（仍经过白名单过滤，Host / Content-Length 等改不动）
     headers.update(_sanitize_headers(extra_headers))
 

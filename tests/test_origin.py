@@ -91,11 +91,12 @@ class ParseOriginTests(unittest.TestCase):
             og.parse_origin("https://example.com/"),
         )
 
-    def test_file_scheme(self):
-        self.assertEqual(og.parse_origin("file:///C:/tmp/a.html"), og.Origin("file", "", None))
-        self.assertEqual(
-            og.parse_origin("file:///C:/tmp/a.html"),
-            og.parse_origin("file:///C:/other/b.html"),
+    def test_file_scheme_is_opaque(self):
+        # v1.7.9：file: 不再是一个可比较的普通 origin（一律按 opaque 处理），
+        # 否则任意本地 HTML 都会与内置错误页/警告页"同源"。
+        self.assertIsNone(og.parse_origin("file:///C:/tmp/a.html"))
+        self.assertFalse(
+            og.same_origin("file:///C:/tmp/a.html", "file:///C:/other/b.html")
         )
 
     def test_empty_and_relative_urls_rejected(self):

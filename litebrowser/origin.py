@@ -109,9 +109,12 @@ def parse_origin(url: str) -> Optional[Origin]:
     if scheme not in _TRUSTED_SCHEMES:
         return None
 
-    # ``file:`` 的 host 一般为空；这里统一归一成 ("file", "", None)。
     if scheme == "file":
-        return Origin("file", "", None)
+        # v1.7.9：file: 一律视为 opaque origin（返回 None）。旧版把所有
+        # file:// 归成同一个 Origin("file","",None)，任何本地 HTML 都能与
+        # 内置错误页/警告页"同源"并通过来源校验；浏览器语义里 file 也不是
+        # 一个可比较的普通 origin。
+        return None
 
     try:
         host = (parts.hostname or "").lower()

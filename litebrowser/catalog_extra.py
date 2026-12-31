@@ -167,6 +167,32 @@ EXTRA: dict[str, str] = {
     '退出': 'Exit',
     '\n当前内核：{0}\n': '\nCurrent engine: {0}\n',
     '\n报告已保存：{0}\n': '\nReport saved: {0}\n',
+    # ---- v1.7.9 安全更新 ----
+    '更新清单未通过发布者签名验证，已禁止下载；可打开发布页手动核对。':
+        'The update manifest did not pass the publisher signature check; download is disabled. You can open the release page and verify it manually.',
+    '校验值：发布说明里没有提供，已禁止下载':
+        'Checksum: not provided in the release notes; download is disabled',
+    '校验值：已通过发布者签名验证（{0}…）':
+        'Checksum: verified with the publisher signature ({0}…)',
+    '校验值：清单未通过发布者签名验证（可能被篡改），已禁止下载':
+        'Checksum: the manifest failed the publisher signature check (it may have been tampered with); download is disabled',
+    '下载失败：HTTP {0}':
+        'Download failed: HTTP {0}',
+    '未通过签名验证，已拒绝运行：{0}':
+        'Signature verification failed; refusing to run: {0}',
+    '文件不存在':
+        'File does not exist',
+    '签发者不匹配：{0}':
+        'Publisher mismatch: {0}',
+    '签名无效（{0}）':
+        'Invalid signature ({0})',
+    '签名验证仅支持 Windows':
+        'Signature verification is only available on Windows',
+    '签名验证失败：{0}':
+        'Signature verification failed: {0}',
+    '签名验证超时':
+        'Signature verification timed out',
+
     # ---- 其它固定文案 ----
     "中文（简体）": "Chinese (Simplified)",
     "界面语言已切换为 {0}。\n菜单与对话框将在重新启动程序后全部生效。":

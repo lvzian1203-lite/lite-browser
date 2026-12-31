@@ -23,14 +23,15 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
 from PySide6.QtCore import QObject, Signal
 
+from . import safefetch
 from .i18n import tr, trf
+from .winverify import verify_authenticode
 
 #: 微软官方 WebView2 引导安装器（Evergreen Bootstrapper）
 DOWNLOAD_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
@@ -286,36 +287,47 @@ class RuntimeDownloader(QObject):
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self) -> None:
-        target = Path(tempfile.gettempdir()) / "MicrosoftEdgeWebView2Setup.exe"
+        # v1.7.9：改为私有临时目录 + safefetch（HTTPS/公网校验/重定向受限，
+        # 体积上限），不再写共享临时目录里的固定文件名（可被本地进程抢占/替换）。
+        tmpdir = Path(tempfile.mkdtemp(prefix="litebrowser-wv2-"))
+        target = tmpdir / "MicrosoftEdgeWebView2Setup.exe"
         try:
-            request = urllib.request.Request(
-                DOWNLOAD_URL, headers={"User-Agent": "Mozilla/5.0 lite browser"}
+            result = safefetch.request(
+                DOWNLOAD_URL,
+                headers={"User-Agent": "Mozilla/5.0 lite browser"},
+                max_bytes=16 * 1024 * 1024,
+                timeout=60.0,
             )
-            with urllib.request.urlopen(request, timeout=30) as response:
-                total = int(response.headers.get("Content-Length") or 0)
-                received = 0
-                with open(target, "wb") as handle:
-                    while True:
-                        if self._cancelled:
-                            self.failed.emit(tr("已取消"))
-                            return
-                        chunk = response.read(64 * 1024)
-                        if not chunk:
-                            break
-                        handle.write(chunk)
-                        received += len(chunk)
-                        self.progress.emit(received, total)
         except Exception as exc:  # noqa: BLE001
             self.failed.emit(f"{type(exc).__name__}: {exc}")
+            return
+        if self._cancelled:
+            self.failed.emit(tr("已取消"))
+            return
+        if result.status != 200:
+            self.failed.emit(trf("下载失败：HTTP {0}", result.status))
+            return
+        try:
+            target.write_bytes(result.body)
+        except OSError as exc:
+            self.failed.emit(str(exc))
             return
         if not target.exists() or target.stat().st_size < 100_000:
             self.failed.emit(tr("下载的文件不完整"))
             return
+        self.progress.emit(target.stat().st_size, target.stat().st_size)
         self.finished.emit(str(target))
 
 
 def run_installer(path: str) -> tuple[bool, str]:
-    """运行下载好的引导安装器（会弹出微软自己的安装界面，可能需要管理员确认）。"""
+    """运行下载好的引导安装器；**先验证 Authenticode 签名**，通过才启动。
+
+    签名必须有效且签发者包含 Microsoft —— 即使下载链路被劫持，未签名的
+    替换文件也不会被运行。
+    """
+    ok, detail = verify_authenticode(path, publisher_contains="Microsoft")
+    if not ok:
+        return False, trf("未通过签名验证，已拒绝运行：{0}", detail)
     try:
         subprocess.Popen([path], close_fds=True)
         return True, ""

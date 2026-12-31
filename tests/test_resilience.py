@@ -69,7 +69,7 @@ class DownloadInterruptTests(unittest.TestCase):
 
     def _run(self, response):
         with mock.patch.object(updater, "_open_stream", return_value=response):
-            return updater.download_asset(_OK_URL, self.root / "pkg.exe")
+            return updater.download_asset(_OK_URL, self.root / "pkg.exe", "0" * 64, signature_valid=True)
 
     def test_oserror_leaves_no_partial_file(self):
         with self.assertRaises(UpdateError):
@@ -99,7 +99,7 @@ class DownloadInterruptTests(unittest.TestCase):
         response._data = b"new payload"      # 完整读完再比对哈希
         with mock.patch.object(updater, "_open_stream", return_value=_WholeResponse(b"new payload")):
             with self.assertRaises(UpdateError):
-                updater.download_asset(_OK_URL, existing, "0" * 64)
+                updater.download_asset(_OK_URL, existing, "0" * 64, signature_valid=True)
         self.assertEqual(existing.read_bytes(), b"old good build")
 
     def test_success_overwrites_atomically(self):
@@ -108,7 +108,7 @@ class DownloadInterruptTests(unittest.TestCase):
         data = b"new payload"
         digest = hashlib.sha256(data).hexdigest()
         with mock.patch.object(updater, "_open_stream", return_value=_WholeResponse(data)):
-            updater.download_asset(_OK_URL, existing, digest)
+            updater.download_asset(_OK_URL, existing, digest, signature_valid=True)
         self.assertEqual(existing.read_bytes(), data)
 
 

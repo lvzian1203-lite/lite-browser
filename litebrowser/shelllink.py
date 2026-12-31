@@ -12,6 +12,15 @@ import sys
 from pathlib import Path
 
 
+def _ps_quote(value: str) -> str:
+    """把任意字符串变成安全的 PowerShell 单引号字面量。
+
+    PowerShell 单引号字符串里唯一的转义方式是连续写两个单引号；
+    v1.7.9 之前直接拼 ``'...'``，路径里带 ``'`` 会破坏脚本甚至注入命令。
+    """
+    return "'" + str(value).replace("'", "''") + "'"
+
+
 def _powershell(script: str) -> tuple[bool, str]:
     """执行一段 PowerShell（不捕获管道输出，避免受限环境下的问题）。"""
     try:
@@ -77,12 +86,12 @@ def create_shortcut(
     icon_location = icon or target
     script = (
         "$w = New-Object -ComObject WScript.Shell;"
-        f"$s = $w.CreateShortcut('{link}');"
-        f"$s.TargetPath = '{target}';"
-        f"$s.WorkingDirectory = '{workdir}';"
-        f"$s.IconLocation = '{icon_location}';"
-        f"$s.Description = '{description or name}';"
-        + (f"$s.Arguments = '{arguments}';" if arguments else "")
+        f"$s = $w.CreateShortcut({_ps_quote(str(link))});"
+        f"$s.TargetPath = {_ps_quote(target)};"
+        f"$s.WorkingDirectory = {_ps_quote(workdir)};"
+        f"$s.IconLocation = {_ps_quote(icon_location)};"
+        f"$s.Description = {_ps_quote(description or name)};"
+        + (f"$s.Arguments = {_ps_quote(arguments)};" if arguments else "")
         + "$s.Save()"
     )
     ok, error = _powershell(script)

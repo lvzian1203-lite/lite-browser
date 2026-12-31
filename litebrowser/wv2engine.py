@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import ctypes
+import hmac
 import json
 import os
 import sys
@@ -673,6 +674,17 @@ class WebView2Engine(BrowserEngine):
             pass
         self._subscribe_event(core, "DownloadStarting",
                               CoreWebView2DownloadStartingEventArgs, self._on_download)
+        try:
+            from Microsoft.Web.WebView2.Core import (
+                CoreWebView2PermissionRequestedEventArgs,
+            )
+
+            self._subscribe_event(
+                core, "PermissionRequested",
+                CoreWebView2PermissionRequestedEventArgs, self._on_permission_requested,
+            )
+        except Exception as lite_exc:  # noqa: BLE001 - 老版本运行时没有该 API
+            log.debug("订阅 PermissionRequested 失败：%s", lite_exc)
         self._subscribe_event(core, "ProcessFailed",
                               CoreWebView2ProcessFailedEventArgs, self._on_process_failed)
         self._subscribe_event(core, "FaviconChanged", Object, self._on_favicon_changed)
@@ -865,6 +877,28 @@ class WebView2Engine(BrowserEngine):
                 log.debug("忽略异常：%s", lite_exc)
                 pass
 
+    # -- 权限 ------------------------------------------------------------- #
+    def _on_permission_requested(self, sender, args) -> None:
+        """v1.7.9：默认拒绝所有网站权限请求（摄像头/麦克风/地理位置/通知/剪贴板等）。
+
+        本程序没有权限授权界面；与其依赖 WebView2 版本的默认策略，不如明确
+        拒绝，并在状态栏说明。需要某类权限的站点目前一律不可用。
+        """
+        try:
+            from Microsoft.Web.WebView2.Core import CoreWebView2PermissionState
+
+            args.State = CoreWebView2PermissionState.Deny
+        except Exception as lite_exc:  # noqa: BLE001
+            log.debug("设置权限拒绝状态失败：%s", lite_exc)
+        try:
+            detail = f"{args.PermissionKind}（{args.Uri}）"
+        except Exception:  # noqa: BLE001
+            detail = ""
+        try:
+            self.status_message.emit("已拒绝网页权限请求：" + detail)
+        except Exception:  # noqa: BLE001
+            pass
+
     # -- 脚本 ------------------------------------------------------------- #
     def refresh_userscripts(self) -> None:
         """把最新的用户脚本引导脚本重新注入当前页面。
@@ -989,10 +1023,15 @@ class WebView2Engine(BrowserEngine):
             return
 
         # 2) 可疑网址提示（本地启发式规则）
+        # v1.7.9：「本次放行」只在紧接着的这一次导航生效——命中即消费掉。
+        # 旧版只加入不删除，等于对该标签页永久放行。
+        allowed_once = uri in self._allow_once
+        if allowed_once:
+            self._allow_once.discard(uri)
         checker = self.security_manager
         if checker is not None and uri and not uri.lower().startswith(
             ("about:", "data:", "file:", "lite:", "view-source:")
-        ) and uri not in self._allow_once:
+        ) and not allowed_once:
             try:
                 verdict = checker.check_url(uri)
             except Exception:
@@ -1413,6 +1452,13 @@ class WebView2Engine(BrowserEngine):
         if data.get("__lite_gm"):
             if not origin_mod.is_web_origin(self._document_origin):
                 log.warning("拒绝本地文档发起的 GM 请求（origin=%s）", self._document_origin)
+                return
+            # v1.7.9：GM 消息必须带上本引擎随机签发的令牌。脚本 id 是元数据的
+            # SHA-1（可公开推算），没有令牌时任意页面都能伪造 GM 请求。
+            expected_token = str(getattr(self, "userscript_token", "") or "")
+            got_token = str(data.get("__lb_token") or "")
+            if not expected_token or not hmac.compare_digest(got_token, expected_token):
+                log.warning("拒绝缺少有效令牌的 GM 消息（id=%s）", data.get("id"))
                 return
             handler = getattr(self, "userscript_message_handler", None)
             if callable(handler):
@@ -1921,9 +1967,11 @@ class WebView2Engine(BrowserEngine):
             )
 
             if allow:
-                action = getattr(CoreWebView2ServerCertificateErrorAction, "AlwaysAllow", None)
+                # v1.7.9：一次性放行。AlwaysAllow 会让引擎记住该 origin 的证书
+                # 例外，与对话框"本次连接失去证书保护"的文案不符。
+                action = getattr(CoreWebView2ServerCertificateErrorAction, "Allow", None)
                 if action is None:
-                    action = CoreWebView2ServerCertificateErrorAction.Allow
+                    action = CoreWebView2ServerCertificateErrorAction.Cancel
             else:
                 action = CoreWebView2ServerCertificateErrorAction.Cancel
             args.Action = action

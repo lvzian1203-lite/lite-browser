@@ -117,6 +117,21 @@ def _glob_to_regex(pattern: str) -> str:
     return "^" + escaped + "$"
 
 
+_REQUIRE_HASH = re.compile(r"#sha256=([0-9a-fA-F]{64})\s*$")
+
+
+def split_require(raw: str) -> tuple[str, str]:
+    """拆分 ``@require`` 的 URL 与可选的 ``#sha256=<hex>`` 校验值。
+
+    返回 ``(url_without_fragment, sha256_lower)``；没有哈希时第二项为空串。
+    """
+    text = str(raw or "").strip()
+    match = _REQUIRE_HASH.search(text)
+    if not match:
+        return text, ""
+    return text[: match.start()].strip(), match.group(1).lower()
+
+
 def pattern_to_regex(pattern: str) -> str:
     """把 Chrome 匹配模式 / glob / 正则写成 Python 正则字符串。"""
     pattern = (pattern or "").strip()
@@ -492,11 +507,27 @@ class UserScriptStore(QObject):
         return self.commit(self.parse_url(url, timeout))
 
     def cache_requires(self, script: UserScript) -> int:
-        """下载 @require 依赖并缓存，注入时直接内联。"""
+        """下载 @require 依赖并缓存，注入时直接内联。
+
+        v1.7.9：只接受 **HTTPS** 的 ``@require``；若 URL 带
+        ``#sha256=<hex>``，下载后必须与哈希一致才会缓存（已有缓存不符则重新下载）。
+        """
         count = 0
-        for url in script.requires:
+        for raw in script.requires:
+            url, expected = split_require(raw)
+            if not url.lower().startswith("https://"):
+                log.warning("拒绝非 HTTPS 的 @require：%s", raw)
+                continue
             target = self.require_dir() / f"{hashlib.sha1(url.encode()).hexdigest()[:16]}.js"
-            if target.exists():
+            cached_ok = target.exists()
+            if cached_ok and expected:
+                try:
+                    cached_ok = hashlib.sha256(target.read_bytes()).hexdigest() == expected
+                except OSError:
+                    cached_ok = False
+                if not cached_ok:
+                    log.warning("已缓存的 @require 哈希不匹配，重新下载：%s", url)
+            if cached_ok:
                 count += 1
                 continue
             try:
@@ -506,6 +537,9 @@ class UserScriptStore(QObject):
                     max_bytes=REQUIRE_LIMIT,
                     timeout=20.0,
                 )
+                if expected and hashlib.sha256(result.body).hexdigest() != expected:
+                    log.warning("@require 哈希不匹配，已拒绝缓存：%s", url)
+                    continue
                 target.write_bytes(result.body)
                 count += 1
             except Exception:
@@ -554,8 +588,13 @@ class UserScriptStore(QObject):
             self.save_values()
 
     # -- 注入 ------------------------------------------------------------- #
-    def build_bootstrap(self) -> str:
-        """生成注入到每个页面的引导脚本（内含按 URL 匹配的逻辑）。"""
+    def build_bootstrap(self, token: str = "") -> str:
+        """生成注入到每个页面的引导脚本（内含按 URL 匹配的逻辑）。
+
+        :param token: 宿主签发的随机令牌（v1.7.9）。引导脚本会把它放进每条
+            GM 消息里，宿主校验通过才受理——否则任意网页只要知道脚本 id
+            （它是元数据的 SHA-1，可公开推算）就能伪造 GM 请求。
+        """
         blocks = []
         for script in self.enabled():
             patterns = [pattern_to_regex(item) for item in script.patterns]
@@ -564,13 +603,21 @@ class UserScriptStore(QObject):
             excludes = [item for item in excludes if item]
 
             requires = []
-            for url in script.requires:
+            for raw in script.requires:
+                url, expected = split_require(raw)
+                if not url.lower().startswith("https://"):
+                    continue
                 cached = self.require_dir() / f"{hashlib.sha1(url.encode()).hexdigest()[:16]}.js"
-                if cached.exists():
-                    try:
-                        requires.append(cached.read_text(encoding="utf-8", errors="replace"))
-                    except OSError:
-                        pass
+                if not cached.exists():
+                    continue
+                try:
+                    data = cached.read_bytes()
+                except OSError:
+                    continue
+                if expected and hashlib.sha256(data).hexdigest() != expected:
+                    log.warning("@require 缓存与声明的哈希不符，已跳过：%s", url)
+                    continue
+                requires.append(data.decode("utf-8", errors="replace"))
 
             blocks.append(
                 {
@@ -593,8 +640,12 @@ class UserScriptStore(QObject):
                 }
             )
 
-        payload = json.dumps(blocks, ensure_ascii=False)
-        return _BOOTSTRAP_JS.replace("__LB_SCRIPTS__", payload).replace("__LB_VERSION__", APP_VERSION)
+        payload = json.dumps(blocks, ensure_ascii=False).replace("</", "<\\/")
+        return (
+            _BOOTSTRAP_JS.replace("__LB_SCRIPTS__", payload)
+            .replace("__LB_VERSION__", APP_VERSION)
+            .replace("__LB_TOKEN__", json.dumps(str(token or "")))
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -606,11 +657,34 @@ _BOOTSTRAP_JS = r"""
   window.__liteBrowserScriptsInstalled = true;
 
   var SCRIPTS = __LB_SCRIPTS__;
+  // v1.7.9：令牌只存在于本闭包里；页面拿不到它，就无法伪造 GM 消息。
+  var TOKEN = __LB_TOKEN__;
+  // 在页面脚本运行之前把原生 postMessage 抓住并绑定：页面之后
+  // 覆盖 window.chrome.webview.postMessage 也截获不到脚本发出的消息。
+  var HOST_POST = null;
+  try {
+    if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {
+      HOST_POST = window.chrome.webview.postMessage.bind(window.chrome.webview);
+    }
+  } catch (e) {}
+  function randomId() {
+    try {
+      if (window.crypto && window.crypto.getRandomValues) {
+        var buf = new Uint32Array(4);
+        window.crypto.getRandomValues(buf);
+        var out = '';
+        for (var i = 0; i < buf.length; i++) { out += buf[i].toString(16); }
+        return out;
+      }
+    } catch (e) {}
+    return String(Math.random()).slice(2) + Date.now();
+  }
   var HOST = {
     send: function (message) {
       try {
-        if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {
-          window.chrome.webview.postMessage(JSON.stringify(message));
+        if (HOST_POST) {
+          message.__lb_token = TOKEN;
+          HOST_POST(JSON.stringify(message));
           return true;
         }
       } catch (e) {}
@@ -733,7 +807,8 @@ _BOOTSTRAP_JS = r"""
     };
     gm.GM_xmlhttpRequest = function (details) {
       details = details || {};
-      var requestId = 'x' + (++asyncId);
+      // 请求号不可预测：页面即使能调用全局 __lbGmResult，也猜不到在途的 id
+      var requestId = 'x' + randomId();
       var finished = false;
       function finish(payload) {
         if (finished) { return; }

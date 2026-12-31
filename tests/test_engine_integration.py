@@ -122,6 +122,7 @@ class OriginLifecycleTests(unittest.TestCase):
 class WebMessagePipelineTests(unittest.TestCase):
     def setUp(self):
         self.engine = _make_engine("https://a.example/page")
+        self.engine.userscript_token = "test-token"
         self.calls: list[dict] = []
         self.engine.userscript_message_handler = lambda payload: self.calls.append(payload)
         self.status: list[str] = []
@@ -134,6 +135,12 @@ class WebMessagePipelineTests(unittest.TestCase):
         self.engine.deleteLater()
 
     def _send(self, source: str, payload) -> None:
+        # 模拟合法引导脚本：GM 消息默认带上引擎令牌
+        if isinstance(payload, dict) and "__lite_gm" in payload and "__lb_token" not in payload:
+            payload = dict(payload, __lb_token="test-token")
+        self.engine._on_web_message(None, _MsgArgs(source, payload))
+
+    def _send_raw(self, source: str, payload) -> None:
         self.engine._on_web_message(None, _MsgArgs(source, payload))
 
     def test_same_origin_gm_reaches_handler(self):
@@ -165,7 +172,8 @@ class WebMessagePipelineTests(unittest.TestCase):
         finally:
             file_engine.deleteLater()
 
-    def test_file_page_still_allows_hover(self):
+    def test_file_page_messages_blocked(self):
+        # v1.7.9：file: 变成 opaque origin，本地页面发来的消息一律拒绝
         file_engine = _make_engine("file:///C:/tmp/page.html")
         try:
             status: list[str] = []
@@ -174,9 +182,24 @@ class WebMessagePipelineTests(unittest.TestCase):
             file_engine._on_web_message(
                 None, _MsgArgs("file:///C:/tmp/page.html", {"__lite": "hover", "url": "https://x/"})
             )
-            self.assertEqual(status, ["https://x/"])
+            self.assertEqual(status, [])
         finally:
             file_engine.deleteLater()
+
+    def test_gm_without_token_blocked(self):
+        self._send_raw("https://a.example/page",
+                       {"__lite_gm": "xhr", "id": "s1", "details": {}})
+        self.assertEqual(self.calls, [])
+
+    def test_gm_with_wrong_token_blocked(self):
+        self._send_raw("https://a.example/page",
+                       {"__lite_gm": "xhr", "id": "s1", "__lb_token": "wrong", "details": {}})
+        self.assertEqual(self.calls, [])
+
+    def test_gm_with_correct_token_allowed(self):
+        self._send_raw("https://a.example/page",
+                       {"__lite_gm": "xhr", "id": "s1", "__lb_token": "test-token", "details": {}})
+        self.assertEqual(len(self.calls), 1)
 
     def test_hover_updates_status(self):
         self._send("https://a.example/page", {"__lite": "hover", "url": "https://target/"})

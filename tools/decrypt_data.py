@@ -69,7 +69,11 @@ def main() -> int:
     )
     parser.add_argument("--data-dir", type=Path, default=None, help="数据目录（默认 %%APPDATA%%\\LiteBrowser）")
     parser.add_argument("--out", type=Path, default=None, help="输出目录（默认 ./decrypted）")
-    parser.add_argument("--password", default=None, help="加密口令（设置过口令时需要）")
+    parser.add_argument(
+        "--password",
+        default=None,
+        help="加密口令（不推荐：会留在命令历史/进程列表里；省略则交互输入，不回显）",
+    )
     parser.add_argument("--list", action="store_true", help="只显示状态，不解密")
     args = parser.parse_args()
 
@@ -90,12 +94,21 @@ def main() -> int:
         print("      请先执行：pip install cryptography")
         return 1
 
-    unlocked = vault.unlock(args.password)
-    if not unlocked and vault.mode != "none":
-        # 已有密钥但需要口令
-        if vault.locked and not args.password:
-            print("该数据受口令保护，请使用 --password 你的口令 重试。")
+    password = args.password
+    if password is not None:
+        print("提示：口令经 --password 传入会留在 shell 历史/进程列表里，建议省略该参数改用交互输入。")
+    unlocked = vault.unlock(password)
+    if not unlocked and vault.mode != "none" and vault.locked and password is None:
+        # v1.7.9：需要口令时默认交互输入（不回显），不要求把口令写在命令行上
+        import getpass
+
+        try:
+            password = getpass.getpass("该数据受口令保护，请输入加密口令（不回显）：")
+        except (EOFError, KeyboardInterrupt):
+            print("已取消：未输入口令。")
             return 2
+        unlocked = vault.unlock(password)
+    if not unlocked and vault.mode != "none":
         print("解密失败：口令不正确，或密钥不是由当前 Windows 账户创建的。")
         return 2
 
