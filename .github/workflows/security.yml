@@ -1,0 +1,29 @@
+name: security
+
+# 依赖漏洞审计（pip-audit）：每周一跑一次，也可以手动触发。
+# 不在每次 push 上跑，避免上游刚爆出的 CVE 让无关提交变红。
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: 安装审计工具
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-audit
+
+      - name: 依赖漏洞审计（pip-audit）
+        run: pip-audit -r requirements.txt

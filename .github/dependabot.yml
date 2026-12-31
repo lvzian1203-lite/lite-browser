@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Python 依赖：每周检查一次更新（PySide6 / cryptography / pythonnet / qt-material）
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  # GitHub Actions 本身也需要跟进安全更新
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
