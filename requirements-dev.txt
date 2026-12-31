@@ -2,4 +2,4 @@
 -r requirements.txt
 pytest>=8
 ruff>=0.6
-psutil>=7       # tests/performance 内存基准测试用
+psutil>=7.2.2       # tests/performance 内存基准测试用
