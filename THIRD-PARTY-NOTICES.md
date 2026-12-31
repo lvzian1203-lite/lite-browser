@@ -97,7 +97,7 @@ Ruffle 只提供**一定程度**的 Flash 内容兼容能力。**Flash 游戏仅
 | --- | --- |
 | 名称 | PySide6（Qt for Python）与 Qt 6 |
 | 官方仓库 | <https://code.qt.io/cgit/pyside/pyside-setup.git/> · <https://www.qt.io/> |
-| 版本 | **PySide6 6.8.3 / Qt 6.8.3** |
+| 版本 | **PySide6 6.12.1 / Qt 6.12.1** |
 | 许可证 | **LGPL-3.0**（PySide6 与 Qt 动态链接使用） |
 | 用途 | 整个界面框架、QtWebEngine 渲染内核 |
 | 修改情况 | 未修改；以动态链接方式使用，符合 LGPL-3.0 要求 |

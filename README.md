@@ -17,7 +17,7 @@
 还内置了 **Ruffle**（开源 Flash 运行时，无广告），为部分 Flash 内容提供**有限**兼容（实测 Flash 游戏仅有极小概率能正常运行，不保证可用）；
 以及**手动标记屏蔽网页广告**与**自动拦截弹窗**。
 
-> 作者：**lvzian**　版本：**1.7.8**　许可证：**MIT**　界面语言：**中文（简体）/ English**
+> 作者：**lvzian**　版本：**1.7.9**　许可证：**MIT**　界面语言：**中文（简体）/ English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -146,7 +146,7 @@ v1.7.8 实际运行，窗口尺寸统一 1280×800、125% DPI、测试页面统�
 
 | 功能 | 说明 |
 | --- | --- |
-| Chromium 内核 | 双引擎：Edge WebView2（Chromium 154）/ QtWebEngine（Chromium 122），启动时自动选择，可在设置中切换 |
+| Chromium 内核 | 双引擎：Edge WebView2（Chromium 154）/ QtWebEngine（Chromium 140），启动时自动选择，可在设置中切换 |
 | 视频播放 | WebView2 引擎下支持 H.264 / AAC / MP3，哔哩哔哩等站点可正常播放 HTML5 视频 |
 | **内置下载模块** | `Ctrl+J` 打开下载管理：进度、速度、大小、状态、打开文件 / 所在文件夹、取消、删除；**首次下载时由用户设定保存目录**，之后默认使用该目录，可随时在下载窗口或设置中修改 |
 | **历史记录** | `Ctrl+H` 查看，**按日期分组并标注每个页面打开的日期与时间**，支持**关键字搜索（命中内容荧光笔高亮）**、双击打开、删除、按时间范围清除、清空全部 |
@@ -190,7 +190,7 @@ v1.7.8 实际运行，窗口尺寸统一 1280×800、125% DPI、测试页面统�
 
 | | Edge WebView2 | QtWebEngine |
 | --- | --- | --- |
-| 内核版本 | Chromium 154（随 Edge 更新） | Chromium 122（随 Qt 更新） |
+| 内核版本 | Chromium 154（随 Edge 更新） | Chromium 140（随 Qt 更新） |
 | H.264 / AAC | ✅ 支持 | ❌ 不支持 |
 | 哔哩哔哩等视频站 | ✅ 可播放 | ❌ 提示“不支持 HTML5 播放器” |
 | 运行依赖 | Windows 10/11 自带的 WebView2 运行时 | 无（随程序打包） |
@@ -294,7 +294,7 @@ liulanqi/
 │  ├─ theme_preview.py      qt-material 独立测试窗口
 │  └─ version_info.txt      exe 版本信息（公司名 lvzian）
 ├─ assets/  docs/           图标资源 / 截图与解码自检页
-├─ tests/                   单元测试（583 个用例 / 420 个子测试）
+├─ tests/                   单元测试（623 个用例 / 420 个子测试）
 │  └─ performance/          内存基准测试（脚本 / 测试页 / 原始数据）
 ├─ .github/workflows/       GitHub Actions：windows 上跑 pytest + ruff
 ├─ dist/lite browser/       【已打包好的 exe】双击 lite browser.exe 即可运行
@@ -372,7 +372,7 @@ python -m unittest discover -s tests -t .      rem 运行全部单元测试
 python -m unittest tests.test_safefetch -v     rem 只跑某一个模块
 ```
 
-共 **583 个用例 / 420 个子测试**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、
+共 **623 个用例 / 420 个子测试**，覆盖 SSRF 防护（地址类别、scheme、跳转链与次数上限、
 体积与类型限制）、Ruffle 会话 token、可疑网址判定的误报/漏报统计、广告屏蔽规则与注入脚本、
 AES-256-GCM 加解密与失败路径、历史记录 / 下载管理 / 配置 / 地址栏输入归一化、
 **origin 规范化、用户脚本 @grant / @connect 权限、DataVault 降级、
@@ -458,7 +458,7 @@ QtWebEngine 引擎下可用软件渲染启动：`"lite browser.exe" --disable-gp
 ## 九、关于
 
 - 名称：**lite browser**
-- 版本：**1.7.8**
+- 版本：**1.7.9**
 - 作者：**lvzian**
 - 界面风格：Windows XP (Luna) / 98 / 7 / 8.1 / 10（可切换，支持深色模式与自定义边框色）
 - 版权：Copyright (C) 2026 lvzian
@@ -588,7 +588,7 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 | 网页内容 | **不可信** | 你访问的站点、它的 iframe、页面里的第三方脚本 |
 | 用户脚本 | **受限信任** | 只在 `@match` 范围内运行，能力由 `@grant` 决定 |
 | 程序自身 | 可信 | 安装目录内的可执行文件与资源 |
-| 更新包 | **先验证后信任** | 必须命中 SHA-256 清单才算完整 |
+| 更新包 | **先验证后信任** | 必须命中带 Ed25519 签名的 SHA-256 清单才算完整 |
 
 ### 已实现的防护
 
@@ -601,7 +601,14 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 * **数据落地加密**：书签 / 历史 / 下载记录 / GM 数据用 AES-256-GCM，
   主密钥由 DPAPI 保护；DPAPI 不可用时**不会静默写明文**，而是询问用户；
 * **读不出来的数据不会被覆盖**：解密失败的文件会被标记，后续保存直接拒绝；
-* **更新包校验**：SHA-256 比对失败即删除，不执行、不提权。
+* **更新包校验**：SHA-256 比对失败即删除，不执行、不提权；
+* **更新清单签名**（v1.7.9）：Release 正文里的 SHA-256 清单由离线 Ed25519 私钥签名，
+  程序用内置公钥验签；未签名或验签失败**禁止下载**；
+* **用户脚本 GM 令牌**（v1.7.9）：每个引擎随机签发令牌并只放进注入脚本闭包，
+  GM 消息必须携带令牌；页面无法伪造 GM 调用，也截获不到脚本发出的消息；
+* **网页权限默认拒绝**（v1.7.9）：摄像头 / 麦克风 / 地理位置 / 通知 / 剪贴板等请求一律拒绝；
+* **证书例外一次性**（v1.7.9）：证书错误点「继续访问」只对本次连接生效；
+* **可疑网址放行一次性**（v1.7.9）：警告页点「继续访问」后该地址立即从放行表移除。
 
 ### 已知限制（诚实说明）
 
@@ -612,8 +619,9 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 3. **`unsafeWindow` 是真实逃逸**：授权后脚本能直接操作页面全局对象；
 4. **不防御同账户的恶意程序**：`master.key` 由 DPAPI 保护，
    但同账户进程仍可调用 DPAPI 解密；
-5. **没有代码签名**：发布包用 SHA-256 而非数字签名，
-   校验值来自 GitHub Release 正文——发布者账号的可信度就是上限。
+5. **发布包没有 Authenticode 签名**：v1.7.9 起校验清单由离线 Ed25519 私钥签名
+   （公钥内置在程序里），但安装包本身未做 Windows 代码签名，SmartScreen 可能仍会提示；
+   离线私钥若泄露，更新通道即可被冒充。
 
 ### 报告问题
 
@@ -733,6 +741,41 @@ v1.7.7 起按 Tampermonkey 的语义处理：没有范围就是没有范围。
 
 完整的分版本更新日志（含每一项功能与修复的说明）见 **[CHANGELOG.md](CHANGELOG.md)**。
 下面是近期版本的摘要：
+
+### 1.7.9
+
+**安全加固版**：修掉上一轮安全审计列出的全部 15 项，并把 PySide6 从 6.8.3 升到 6.12.1
+（QtWebEngine 内核 Chromium 122 → 140）。
+
+**依赖升级**
+* `PySide6==6.12.1`（Qt 6.12.1；QtWebEngine Chromium 140），`cryptography` 与
+  `pythonnet` 加上限；新增 Dependabot 与每周一次的 `pip-audit` 工作流。
+
+**更新通道**
+* 校验清单用离线 Ed25519 私钥签名（`tools/sign_release.py`），客户端内置公钥验证；
+  没有签名 / 验签失败 / 没有哈希 → 禁止下载（不再"下载后标未验证"）；
+* 更新对话框只打开本仓库的 https 页面（`html_url` 做前缀校验）。
+
+**油猴脚本**
+* 每个引擎随机签发 GM 令牌（只存在于注入脚本闭包），宿主用 `hmac.compare_digest` 校验；
+* 引导脚本在页面脚本之前绑定原生 `postMessage`（页面覆盖也截获不到消息），
+  GM 请求号改用 `crypto.getRandomValues` 随机化（`__lbGmResult` 猜不到在途 id）；
+* `@require` 只接受 HTTPS，支持 `#sha256=<hex>` 校验，缓存与引导注入都会核对哈希；
+* `</` 在嵌入脚本的 JSON 中转义为 `<\/`。
+
+**其它安全修复**
+* WebView2 引导安装器：私有临时目录（`mkdtemp`）、改走 safefetch、执行前用
+  Authenticode 验证签发者必须是 Microsoft；
+* 证书错误放行改为一次性 `Allow`（不再 `AlwaysAllow`）；
+* 可疑网址「本次放行」命中即从 `_allow_once` 移除（WebView2 / QtWebEngine 两个引擎）；
+* `shelllink` 的 PowerShell 单引号改为成对转义（`''`），路径带 `'` 不再报错或注入；
+* `safefetch` 拒绝带 userinfo 的 URL，Host 头只由 hostname + 非默认端口组成；
+* `origin.parse_origin` 把 `file:` 当 opaque origin（本地页面不能通过来源校验）；
+* WebView2 `PermissionRequested` 与 Qt 的 `featurePermissionRequested` 默认拒绝；
+* `tools/decrypt_data.py` 省略 `--password` 时交互式（不回显）输入口令。
+
+**测试**：新增 `tests/test_security_179.py`（29 个用例）与 updater 签名测试；
+本地 **623 个用例 / 420 个子测试**全部通过，`ruff` 无告警。
 
 ### 1.7.8
 
@@ -1390,7 +1433,7 @@ Rendering is handled by two Chromium engines, chosen automatically:
 A built-in **Ruffle** runtime (the open-source Flash player, with no ads) offers **limited** compatibility with some Flash content (in testing, Flash games only ran in a very small fraction of cases; availability is not guaranteed)
 directly, and the browser also offers **manual marking of web ads** for blocking plus **automatic popup blocking**.
 
-> Author: **lvzian**　Version: **1.7.8**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
+> Author: **lvzian**　Version: **1.7.9**　Licence: **MIT**　Interface language: **Chinese (Simplified) / English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue.svg)](#五使用方式)
@@ -1499,7 +1542,7 @@ window, 125% DPI and the same test page.
 
 | Feature | Description |
 | --- | --- |
-| Chromium engine | Dual engine: Edge WebView2 (Chromium 154) / QtWebEngine (Chromium 122), chosen automatically at startup and switchable in Settings |
+| Chromium engine | Dual engine: Edge WebView2 (Chromium 154) / QtWebEngine (Chromium 140), chosen automatically at startup and switchable in Settings |
 | Video playback | Under the WebView2 engine H.264 / AAC / MP3 are supported, so HTML5 video plays normally on sites such as bilibili |
 | **Built-in download module** | `Ctrl+J` opens the download manager: progress, speed, size, status, open file / open containing folder, cancel, delete; **the save directory is set by the user on the first download** and reused afterwards, and can be changed at any time from the downloads window or Settings |
 | **History** | `Ctrl+H`; entries are **grouped by date and each page is annotated with the date and time it was opened**, with **keyword search (matches highlighted like a highlighter pen)**, double-click to open, delete, clear by time range and clear all |
@@ -1541,7 +1584,7 @@ window, 125% DPI and the same test page.
 
 | | Edge WebView2 | QtWebEngine |
 | --- | --- | --- |
-| Chromium version | Chromium 154 (updated with Edge) | Chromium 122 (updated with Qt) |
+| Chromium version | Chromium 154 (updated with Edge) | Chromium 140 (updated with Qt) |
 | H.264 / AAC | ✅ Supported | ❌ Not supported |
 | Video sites such as bilibili | ✅ Plays | ❌ Reports "HTML5 player not supported" |
 | Runtime dependency | The WebView2 runtime included with Windows 10/11 | None (bundled with the program) |
@@ -1810,7 +1853,7 @@ Delete the `%APPDATA%\LiteBrowser` folder and start the program again.
 ## 9. About
 
 - Name: **lite browser**
-- Version: **1.7.8**
+- Version: **1.7.9**
 - Author: **lvzian**
 - Interface styles: Windows XP (Luna) / 98 / 7 / 8.1 / 10 (switchable, with dark mode and a custom border colour)
 - Copyright: Copyright (C) 2026 lvzian
@@ -1952,7 +1995,7 @@ reach.
 | Web content | **untrusted** | sites you visit, their iframes, third-party scripts |
 | User scripts | **limited trust** | run only inside `@match`, capabilities from `@grant` |
 | The program itself | trusted | executables and resources in the install directory |
-| Update packages | **verify first** | must match the SHA-256 manifest |
+| Update packages | **verify first** | must match the Ed25519-signed SHA-256 manifest |
 
 ### Implemented defences
 
@@ -1972,7 +2015,19 @@ reach.
 * **Unreadable data is never overwritten** — files that fail to decrypt are marked and
   later saves to them are refused;
 * **Update verification** — SHA-256 mismatch deletes the file; nothing is executed and
-  nothing is elevated.
+  nothing is elevated;
+* **Signed update manifest** (v1.7.9) — the SHA-256 manifest in the release body is signed
+  with an offline Ed25519 key and verified against the public key built into the app;
+  a missing or invalid signature blocks the download;
+* **GM message token** (v1.7.9) — each engine issues a random token kept only in the
+  injected script's closure; GM messages must carry it, so pages cannot forge GM calls
+  or intercept messages from scripts;
+* **Web permissions denied by default** (v1.7.9) — camera / microphone / geolocation /
+  notifications / clipboard requests are refused;
+* **One-shot certificate exception** (v1.7.9) — choosing to proceed past a certificate
+  error applies to that connection only;
+* **One-shot suspicious-URL allow** (v1.7.9) — the allowed URL is removed from the
+  allow-once set the moment it is used.
 
 ### Known limitations
 
@@ -1985,8 +2040,10 @@ reach.
    page's globals directly;
 4. **Same-account malware is out of scope** — `master.key` is DPAPI-protected, but any
    process in your session can call DPAPI too;
-5. **No code signing** — releases are verified by SHA-256 published in the GitHub
-   release body, so the publisher account is the trust anchor.
+5. **No Authenticode signing** — since v1.7.9 the manifest is signed with an offline
+   Ed25519 key (the public key is built into the app), but the binaries themselves are not
+   Windows code-signed, so SmartScreen may still warn; a leaked offline key would let an
+   attacker forge updates.
 
 ### Reporting
 
@@ -2111,6 +2168,45 @@ After closing every tab (5 s wait): **510 MB** (524 / 498 / 510)
 
 The complete version-by-version changelog (describing every feature and fix) is in
 **[CHANGELOG.md](CHANGELOG.md)**. Recent versions are summarised below.
+
+### 1.7.9
+
+**Security hardening**: fixes all 15 items from the previous security audit and upgrades
+PySide6 from 6.8.3 to 6.12.1 (QtWebEngine Chromium 122 → 140).
+
+**Dependency upgrade**
+* `PySide6==6.12.1` (Qt 6.12.1; QtWebEngine Chromium 140); upper bounds for
+  `cryptography` and `pythonnet`; adds Dependabot and a weekly `pip-audit` workflow.
+
+**Update channel**
+* the checksum manifest is signed with an offline Ed25519 key (`tools/sign_release.py`)
+  and verified with a built-in public key; missing signature, invalid signature or
+  missing hash → download blocked (no more "download and mark unverified");
+* the update dialog only opens https pages of this repository (prefix check on `html_url`).
+
+**User scripts**
+* each engine issues a random GM token (kept only in the injected script's closure) and
+  the host verifies it with `hmac.compare_digest`;
+* the bootstrap binds the native `postMessage` before page scripts run (so overriding it
+  cannot intercept messages), and GM request ids come from `crypto.getRandomValues`;
+* `@require` accepts HTTPS only, supports `#sha256=<hex>` verification, and both the cache
+  and the bootstrap check the hash;
+* `</` is escaped as `<\/` in JSON embedded into scripts.
+
+**Other security fixes**
+* WebView2 runtime bootstrapper: private temp dir (`mkdtemp`), fetched through safefetch,
+  Authenticode signer must be Microsoft before it runs;
+* certificate errors are allowed once with `Allow` (no more `AlwaysAllow`);
+* the suspicious-URL allow-once entry is removed as soon as it is used (both engines);
+* `shelllink` escapes single quotes in PowerShell literals (`''`) — paths with `'` work;
+* `safefetch` rejects URLs with userinfo and builds the Host header from hostname + port;
+* `origin.parse_origin` treats `file:` as an opaque origin;
+* WebView2 `PermissionRequested` and Qt's `featurePermissionRequested` deny by default;
+* `tools/decrypt_data.py` prompts for the password interactively (no echo) when
+  `--password` is omitted.
+
+**Tests**: new `tests/test_security_179.py` (29 cases) plus updater signature tests;
+**623 tests / 420 subtests** pass locally, `ruff` is clean.
 
 ### 1.7.8
 

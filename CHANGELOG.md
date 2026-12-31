@@ -1,6 +1,6 @@
 # 更新日志
 
-lite browser 从 **v1.1.0086** 到 **v1.7.8** 的完整更新记录（按版本倒序）。
+lite browser 从 **v1.1.0086** 到 **v1.7.9** 的完整更新记录（按版本倒序）。
 
 > 版本号并非严格语义化版本：早期使用日期型编号（如 `1.1.0086`），
 > 自 `1.6.0` 起改为「主版本.次版本.修订号」的形式。
@@ -9,6 +9,7 @@ lite browser 从 **v1.1.0086** 到 **v1.7.8** 的完整更新记录（按版本�
 
 | 版本 | 日期 | 一句话概括 |
 | --- | --- | --- |
+| [1.7.9](#179) | 2026-12-31 | 安全加固：更新清单 Ed25519 签名、GM 消息令牌、默认拒绝网页权限、一次性证书/放行、引导安装器签名校验；PySide6 升到 6.12.1（QtWebEngine Chromium 140） |
 | [1.7.8](#178) | 2026-12-12 | 引入 qt-material 与统一主题管理；主题精简为四套（XP / Windows 2000 / HarmonyOS / 哈基米）；新增真实内存基准测试并写入 README；修订 Flash 兼容性说明；修复 WebView2 程序集加载回退 |
 | [1.7.7](#177) | 2026-12-12 | 新增 GitHub Releases 更新检测（SHA-256 校验、不自动安装）；修复 WebMessage origin 校验、用户脚本 `@grant`/`@connect` 权限、DataVault 明文降级 |
 | [1.7.6](#176) | 2026-12-10 | 安全修复：WebView2 消息桥来源校验、GM 跨域请求改走 safefetch（堵住任意网页读取本地文件）、回包通道不可覆盖、lite: 内部命令收紧 |
@@ -29,6 +30,58 @@ lite browser 从 **v1.1.0086** 到 **v1.7.8** 的完整更新记录（按版本�
 > 日期为对应版本的构建 / 发布时间。
 
 ---
+
+## 1.7.9
+
+发布日期：2026-12-31
+
+本版是一次**安全加固 + 依赖升级**：修掉上一轮安全审计列出的全部 15 项。
+
+### 一、依赖升级
+
+* `PySide6==6.12.1`（Qt 6.12.1），QtWebEngine 内置 Chromium 从 **122 升到 140**；
+* `cryptography>=45,<52`、`pythonnet>=3.0.5,<4` 增加上限；
+* 新增 `.github/dependabot.yml` 与 `.github/workflows/security.yml`（每周 `pip-audit`）。
+
+### 二、更新通道：校验清单 Ed25519 签名
+
+* 新增 `tools/sign_release.py`：从 Release 正文解析 `SHA256(文件名) = 哈希`，
+  按文件名排序拼成 `name=digest` 规范化文本，用**离线 Ed25519 私钥**签名，输出签名块；
+* `updater.py` 内置公钥（`UPDATE_SIGNING_PUBLIC_KEY`），新增
+  `canonical_checksum_text` / `parse_signature` / `verify_checksums_signature`；
+* `CheckResult` 新增 `signature_valid`；`verified_manifest` 要求"有哈希**且**签名有效"；
+* `download_asset()` 在哈希或签名缺失/无效时**直接拒绝下载**（不再下载后标未验证）；
+* 更新对话框显示签名验证状态，未通过时禁用下载按钮；
+* 更新对话框只打开本仓库的 https 页面（`html_url` 前缀校验）。
+
+### 三、油猴脚本：GM 消息令牌与防劫持
+
+* `build_bootstrap(token=...)` 把每个引擎随机签发的令牌放进注入脚本闭包，所有 GM 消息
+  附带 `__lb_token`；`WebView2Engine._on_web_message` 用 `hmac.compare_digest` 校验，
+  缺失或不匹配一律丢弃（此前脚本 id 是元数据 SHA-1，可被页面推算后伪造 GM 调用）；
+* 引导脚本在页面脚本运行前绑定原生 `postMessage`，页面即使覆盖
+  `window.chrome.webview.postMessage` 也截获不到脚本发出的消息；
+* GM 请求号改用 `crypto.getRandomValues` 随机化，`__lbGmResult` 无法被猜测在途 id；
+* `@require` 只接受 HTTPS，支持 `#sha256=<hex>`，缓存与引导注入都核对哈希；
+* 嵌入脚本的 JSON 中 `</` 转义为 `<\/`。
+
+### 四、其它安全修复
+
+* WebView2 引导安装器：私有临时目录（`tempfile.mkdtemp`）、改走 `safefetch`、
+  执行前用 Authenticode 验证签发者必须包含 Microsoft（新增 `litebrowser/winverify.py`）；
+* 证书错误放行改为一次性 `Allow`（不再 `AlwaysAllow`，与会话文案一致）；
+* `_allow_once` 命中即从集合移除（WebView2 与 QtWebEngine 两个引擎）；
+* `shelllink` 的 PowerShell 单引号改为成对转义（`''`）；
+* `safefetch` 拒绝带 userinfo 的 URL，Host 头只由 hostname + 非默认端口组成；
+* `origin.parse_origin` 把 `file:` 当 opaque origin；
+* WebView2 `PermissionRequested` 与 Qt `featurePermissionRequested` 默认拒绝；
+* `decrypt_data.py` 不传 `--password` 时交互式（不回显）输入口令。
+
+### 五、测试
+
+新增 `tests/test_security_179.py`（29 个用例）；`tests/test_updater.py` 增加 Ed25519
+签名与"未签名拒绝下载"用例；更新 `test_origin.py` / `test_engine_integration.py` 等。
+本地 **623 个用例 / 420 个子测试**全部通过，`ruff` 无告警。
 
 ## 1.7.8
 
