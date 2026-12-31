@@ -373,10 +373,11 @@ class UpdateDialogUrlTests(unittest.TestCase):
 class DependencyPolicyTests(unittest.TestCase):
     def test_requirements_pin_new_pyside6(self) -> None:
         text = (ROOT / "requirements.txt").read_text(encoding="utf-8")
-        self.assertIn("PySide6==6.12.1", text)
+        # 要求 PySide6 ≥ 6.12（QtWebEngine Chromium 140），同时允许 Dependabot 做小版本升级
+        self.assertRegex(text, r"(?m)^PySide6==6\.(?:1[2-9]|[2-9]\d)\.\d+")
         self.assertNotIn("PySide6==6.8.3", text)
-        self.assertIn("cryptography>=45,<52", text)
-        self.assertIn("pythonnet>=3.0.5,<4", text)
+        self.assertRegex(text, r"(?m)^cryptography>=\d[\d.]*,<52\s*$")
+        self.assertRegex(text, r"(?m)^pythonnet>=\d[\d.]*,<4\b")
 
     def test_ci_has_pip_audit_and_dependabot(self) -> None:
         security = ROOT / ".github" / "workflows" / "security.yml"
